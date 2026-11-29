@@ -138,6 +138,7 @@ rm deploy_key deploy_key.pub
 | 数据库 | `/opt/waline/data/waline.sqlite`（SQLite，官方模板初始化） |
 | 运行用户 | 系统用户 `waline`，服务启用 `ProtectSystem=strict` 等加固 |
 | 端口 | `8360` 仅本机可达，UFW 默认拒绝外网直连（实测超时） |
+| 邮件通知 | Zoho Mail 中国：`smtp.zoho.com.cn:465`（SSL），发件人 `inaline@07it.cn`；`AUTHOR_EMAIL` 同为该地址；SMTP 凭据只写在服务器 `.env` |
 
 - `SECURE_DOMAINS` 必须包含所有会调用评论接口的前端来源：`inaline.net`、`www.inaline.net`、`cf.inaline.net`，以及管理后台自身 `waline.inaline.net`。缺少后台域名时，`/ui` 的注册/登录请求会返回 403；缺少镜像域名时，镜像站点的评论请求会 403。
 - 多个前端共用同一个 Waline 和同一个 SQLite 数据库，评论按 `path` 共享：同一篇文章在 `inaline.net` 和 `cf.inaline.net` 下显示同一组评论。若需要分站独立评论，需要给镜像站点的评论 path 加前缀，或部署独立实例。
