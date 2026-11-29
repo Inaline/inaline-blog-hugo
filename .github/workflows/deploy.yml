@@ -1,0 +1,89 @@
+# 推送到 main 时构建静态站点，并用 rsync 部署到自有服务器。
+# 需要的仓库 Variables / Secrets 及服务器准备步骤见 .github/DEPLOY.md。
+name: Deploy to server
+
+on:
+  push:
+    branches: [main]
+  # 允许在 Actions 页面手动触发（便于服务器配置完成后先试跑一次）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 部署串行执行，避免两次 rsync 交错
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and rsync
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # 构建时使用的正式站点地址；仓库变量 SITE_BASE_URL 未设置时回退到 inaline.net
+      SITE_BASE_URL: ${{ vars.SITE_BASE_URL || 'https://inaline.net/' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.165.0"
+          extended: true
+
+      - name: Build site
+        run: hugo --minify --gc --baseURL "$SITE_BASE_URL"
+
+      - name: Verify build output
+        run: test -f public/index.html
+
+      # 提前检查配置是否齐全，缺什么直接在日志里报出来
+      - name: Validate deploy settings
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::缺少 $name，请按 .github/DEPLOY.md 配置仓库变量 / Secrets"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          # tr -d '\r' 兼容从 Windows 复制进来的密钥
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy with rsync
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          # 服务器端的 hugo 用户由 rrsync 限制，只能写入站点根目录（见 .github/DEPLOY.md）。
+          # rrsync 会 chdir 到该目录，所以远端目标写成 "@主机:" 即可，不要带绝对路径。
+          # 不要加 -s/--protect-args：rrsync 会拒绝该选项。
+          # --delete-delay：传输完成后删除服务器上的过期文件。
+          # .user.ini 被宝塔设置了不可变属性，.well-known/ 留给证书续期，二者不参与同步。
+          rsync -az --delete-delay --chmod=D755,F644 \
+            --exclude=.user.ini --exclude=.well-known/ \
+            -e "ssh -i ~/.ssh/deploy_key -p ${DEPLOY_PORT} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            public/ "${DEPLOY_USER}@${DEPLOY_HOST}:"

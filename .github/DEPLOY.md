@@ -1,0 +1,118 @@
+# 服务器自动部署
+
+`.github/workflows/deploy.yml` 在推送到 `main` 时构建静态站点，并用 rsync 同步到自有服务器。服务器地址、账号和密钥通过仓库的 Variables / Secrets 注入，workflow 本身不含任何服务器凭据。
+
+## 生产环境地址
+
+| 用途 | 地址 |
+| --- | --- |
+| 博客站点 | `https://inaline.net`（443，canonical） |
+| WWW | `https://www.inaline.net` → 301 到裸域 |
+| Waline | `https://waline.inaline.net`（443） |
+| SSH | `root@154.219.117.48:22`（仅管理员，密钥登录） |
+| 部署用户 | `hugo@154.219.117.48:22`，只能通过 rrsync 写站点目录 |
+| 站点根目录 | `/www/wwwroot/inaline.net`（nginx `root`，属主 `hugo:hugo`） |
+
+## 需要的 Variables / Secrets
+
+在仓库 **Settings → Secrets and variables → Actions** 中配置，或用 `gh` 命令。
+
+| 名称 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `SITE_BASE_URL` | Variable | 否 | 构建用站点地址，默认 `https://inaline.net/` |
+| `DEPLOY_HOST` | Variable | 是 | 服务器地址，当前为 `154.219.117.48` |
+| `DEPLOY_USER` | Variable | 是 | 部署用户，当前为 `hugo` |
+| `DEPLOY_PORT` | Variable | 否 | SSH 端口，默认 22 |
+| `DEPLOY_SSH_KEY` | Secret | 是 | 部署专用 SSH 私钥（OpenSSH 格式） |
+| `DEPLOY_KNOWN_HOSTS` | Secret | 是 | 服务器 host key，用于校验主机身份 |
+
+`DEPLOY_PATH` 不再是仓库变量：目标目录由服务器上 `authorized_keys` 里的 rrsync 参数固定，客户端只发相对路径。修改目录需同时改该行和 nginx 的 `root`。
+
+## 服务器侧配置（当前状态）
+
+服务器为 Debian 12 + 宝塔 nginx，站点根目录 `/www/wwwroot/inaline.net`，nginx worker 用户为 `www`。
+
+- 已安装 `rsync`（`apt-get install rsync`，3.2.7，自带 `/usr/bin/rrsync`）。
+- 已创建部署用户 `hugo`（`/bin/bash`，密码已锁定，只能公钥登录）。
+- 站点目录属主为 `hugo:hugo`，目录 755、文件 644；nginx 以 `www` 身份读取不受影响。
+- 宝塔的 `.user.ini` 保持 `root:root` 和 `chattr +i` 不可变属性，部署时通过 `--exclude=.user.ini` 跳过。
+- `/home/hugo/.ssh/authorized_keys` 中只有一把部署公钥，并被强制限制：
+
+  ```text
+  command="/usr/bin/rrsync -wo /www/wwwroot/inaline.net",restrict ssh-ed25519 AAAA... github-actions@inaline-blog
+  ```
+
+  `-wo` 只允许写入、禁止从服务器读取；`restrict` 关闭 pty、端口转发、agent 转发和 X11 转发。除 rrsync 之外的命令（包括交互 shell）一律拒绝，越界路径也会被拒绝。
+
+### rrsync 的路径语义
+
+rrsync 会 `chdir` 到受限目录再执行 rsync，因此：
+
+- 客户端目标写成 `hugo@主机:`（或 `:` 后的相对路径），**不要写绝对路径**；写绝对路径会被再次拼接受限目录。
+- 不能使用 `-s` / `--protect-args`，rrsync 会拒绝该选项。
+- `--delete*` 默认为允许，workflow 依赖 `--delete-delay` 清理过期文件。
+
+### host key 指纹
+
+`DEPLOY_KNOWN_HOSTS` 来自 `ssh-keyscan 154.219.117.48`。已核对的指纹：
+
+```text
+ED25519  SHA256:46R6ezKae2SXGdtENtq0tVTjNYoGzr0IVPwM+eu3kGE
+RSA      SHA256:JUv24BcwtJA8wIl/jm0Zf70pd/6ST+1s6gMJKbyAPmA
+ECDSA    SHA256:WrbHHMOGVmz+8s8HF3BhUg76VHtyDxxYrPWmlaT571Q
+```
+
+## 配置 GitHub
+
+```bash
+gh variable set DEPLOY_HOST --body "154.219.117.48"
+gh variable set DEPLOY_USER --body "hugo"
+# gh variable set DEPLOY_PORT --body "22"        # 可选，默认 22
+# gh variable set SITE_BASE_URL --body "https://inaline.net/"  # 可选
+
+gh secret set DEPLOY_SSH_KEY < deploy_key
+gh secret set DEPLOY_KNOWN_HOSTS < known_hosts
+```
+
+也可以直接在网页端填表。上传后立即删除本地明文私钥：
+
+```bash
+rm deploy_key deploy_key.pub known_hosts
+```
+
+## 部署行为
+
+- 构建：`hugo --minify --gc --baseURL "$SITE_BASE_URL"`，校验 `public/index.html` 存在。
+- 同步：`rsync -az --delete-delay --chmod=D755,F644`，并排除 `.user.ini` 和 `.well-known/`。
+- `--delete-delay` 会删除远端多余文件，因此站点根目录只应放本站产物；需要保留的文件必须在 workflow 中追加 `--exclude`。
+- 部署串行执行（`concurrency: deploy-production`），不会出现两次 rsync 交错。
+
+## 首次部署
+
+workflow 文件需要位于 `main` 分支才会被触发。按项目约定先把该提交放在 `develop`，再 cherry-pick 到 `main` 并推送：
+
+1. 确认上方 Variables / Secrets 均已配置。
+2. 推送到 `main` 后自动触发；也可在 Actions 页面用 **Run workflow** 手动触发一次。
+3. 首次部署会覆盖宝塔生成的占位 `404.html` / `index.html` 并删除 `.htaccess`。
+
+## 密钥轮换
+
+```bash
+# 本地生成新密钥
+ssh-keygen -t ed25519 -C "github-actions@inaline-blog" -f deploy_key -N ""
+
+# 在服务器上替换 hugo 的 authorized_keys（保留 command=... 前缀）
+sudo -u hugo tee /home/hugo/.ssh/authorized_keys < deploy_key.pub
+
+# 更新 GitHub Secret
+gh secret set DEPLOY_SSH_KEY < deploy_key
+rm deploy_key deploy_key.pub
+```
+
+## 关于 Waline
+
+工作流只部署静态站点，Waline 是独立服务。
+
+1. `main` 分支 `hugo.yaml` 的 `params.waline.server` 应为 `https://waline.inaline.net`（`develop` 上仍是本地 `http://localhost:8360`）。
+2. Waline 服务端的 `SECURE_DOMAINS` 需包含 `inaline.net`；若 `www.inaline.net` 尚未 301，也要一并加上。
+3. Waline 不要放在站点根目录下；若未来放入 `/www/wwwroot/inaline.net/waline/`，必须给 rsync 追加 `--exclude=waline/`，否则会被 `--delete-delay` 删除。
