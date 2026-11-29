@@ -88,6 +88,17 @@ rm deploy_key deploy_key.pub known_hosts
 - `--delete-delay` 会删除远端多余文件，因此站点根目录只应放本站产物；需要保留的文件必须在 workflow 中追加 `--exclude`。
 - 部署串行执行（`concurrency: deploy-production`），不会出现两次 rsync 交错。
 
+## Cloudflare 镜像
+
+`cf.inaline.net` 上的静态副本从同一份 `main` 构建，但需要额外启用镜像 SEO，避免与主站争抢收录：
+
+| 配置 | 值 |
+| --- | --- |
+| 构建命令 | `hugo --minify --gc --baseURL "https://cf.inaline.net/"` |
+| 环境变量 | `SEO_MIRROR_OF=https://inaline.net` |
+
+`SEO_MIRROR_OF` 会让每个页面的 `<head>` 输出指回主站同路径的 `canonical`，并加上 `noindex, follow`。主站的服务器构建不设置该变量，保持可索引。必须在构建期设置：搜索引擎读取的是构建产物，URL 查询参数或前端 JS 注入的 meta 无法可靠生效。
+
 ## 首次部署
 
 workflow 文件需要位于 `main` 分支才会被触发。按项目约定先把该提交放在 `develop`，再 cherry-pick 到 `main` 并推送：

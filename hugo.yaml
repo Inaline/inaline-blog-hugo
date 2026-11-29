@@ -23,6 +23,15 @@ outputs:
     - HTML
     - JSON
 
+# 镜像站 SEO 开关（DESIGN.md §11）：Hugo 默认只允许模板读取 HUGO_ / CI 前缀的
+# 环境变量；这里显式放行构建期使用的 SEO_MIRROR_OF。
+security:
+  funcs:
+    getenv:
+      - '^HUGO_'
+      - '^CI$'
+      - '^SEO_MIRROR_OF$'
+
 params:
   description: "个人技术博客"
   author: "Inaline"
