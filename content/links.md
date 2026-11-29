@@ -58,7 +58,7 @@ avatar: https://example.com/avatar.png
 
 > **本站信息**
 >
-> - 名称：Inaline 博客
+> - 名称：凌栖の杂货铺
 > - 简介：个人技术博客
 > - 地址：https://example.org/
 > - 图标：https://example.org/images/avatar.png
