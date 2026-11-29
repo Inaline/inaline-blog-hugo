@@ -7,7 +7,7 @@
 | 用途 | 地址 |
 | --- | --- |
 | 博客站点 | `https://inaline.net`（443，canonical） |
-| WWW | `https://www.inaline.net` → 301 到裸域 |
+| WWW | 当前 DNS 无 `www` 解析，未做 301；如需启用需补 A/CNAME 和 nginx server 块 |
 | Waline | `https://waline.inaline.net`（443） |
 | SSH | `root@154.219.117.48:22`（仅管理员，密钥登录） |
 | 部署用户 | `hugo@154.219.117.48:22`，只能通过 rrsync 写站点目录 |
@@ -39,10 +39,10 @@
 - `/home/hugo/.ssh/authorized_keys` 中只有一把部署公钥，并被强制限制：
 
   ```text
-  command="/usr/bin/rrsync -wo /www/wwwroot/inaline.net",restrict ssh-ed25519 AAAA... github-actions@inaline-blog
+  command="/usr/bin/rrsync -wo -munge /www/wwwroot/inaline.net",restrict ssh-ed25519 AAAA... github-actions@inaline-blog
   ```
 
-  `-wo` 只允许写入、禁止从服务器读取；`restrict` 关闭 pty、端口转发、agent 转发和 X11 转发。除 rrsync 之外的命令（包括交互 shell）一律拒绝，越界路径也会被拒绝。
+  `-wo` 只允许写入、禁止从服务器读取；`-munge` 会改写站点内的符号链接目标（`/rsyncd-munged/...`），防止借符号链接写到目录外；`restrict` 关闭 pty、端口转发、agent 转发和 X11 转发。除 rrsync 之外的命令（包括交互 shell）一律拒绝，越界路径也会被拒绝。
 
 ### rrsync 的路径语义
 
