@@ -55,7 +55,7 @@ params:
   # -------------------------------------------------------------------------
   waline:
     enable: true
-    server: "http://localhost:8360"
+    server: "https://waline.inaline.net"
     page_size: 10
     avatar_prefix: "https://weavatar.com/avatar/"
     avatar_params: "?d=monsterid"
