@@ -7,6 +7,17 @@
 {{ with or .Description (.Summary | plainify) site.Params.description }}<meta name="description" content="{{ . | truncate 160 }}">{{ end }}
 {{ with site.Params.author }}<meta name="author" content="{{ . }}">{{ end }}
 
+{{/* SEO：镜像站点声明（DESIGN.md §11）。构建时设置 SEO_MIRROR_OF（主站根地址）
+     或 params.seo.mirror_of 后，当前页 canonical 指回主站同路径并输出 noindex，
+     避免镜像站与主站争抢收录；主站构建不设置，保持可索引。 */}}
+{{ $seo := default (dict) site.Params.seo }}
+{{ $mirrorOf := or (getenv "SEO_MIRROR_OF") $seo.mirror_of }}
+{{ with $mirrorOf }}
+  {{ $mirrorBase := strings.TrimSuffix "/" . }}
+  <link rel="canonical" href="{{ printf "%s%s" $mirrorBase $.RelPermalink }}">
+  <meta name="robots" content="noindex, follow">
+{{ end }}
+
 {{/* 搜索索引（§7.15）：Fuse.js 客户端搜索懒加载 /index.json */}}
 <link rel="search" type="application/json" href="{{ "/index.json" | relLangURL }}">
 

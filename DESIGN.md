@@ -1244,3 +1244,20 @@ comments: true     # 可选；仅 true 渲染评论区
 - 新增自定义页：新建 `content/<slug>.md`，按 §10.1 的 front matter 选择 hero / plain；hero 页标题写 front matter，plain 页标题写正文 `#`。
 - 友链数据与页面文案同在 `content/links.md`；新增站点只加一条 YAML 条目，图片既可以是网络 URL，也可以放进 `assets/` 后用相对路径引用。
 - 自定义页不属于 posts 分区，不会进入文章列表 / 归档；需要作为文章发布的内容请放进 `content/posts/`。
+
+---
+
+## 11. SEO 与镜像站点 ✅
+
+站点默认保持可索引；只有在“镜像构建”时，`head.html` 才输出镜像声明。
+
+| 项 | 规格 |
+| --- | --- |
+| 开关 | 构建环境变量 `SEO_MIRROR_OF=<主站根地址>`；也可用 `params.seo.mirror_of`，环境变量优先 |
+| 安全策略 | `hugo.yaml` 的 `security.funcs.getenv` 已放行 `SEO_MIRROR_OF`，否则 Hugo 会拒绝模板读取该变量 |
+| 输出 | `<link rel="canonical" href="主站根地址 + 当前页 .RelPermalink">` 与 `<meta name="robots" content="noindex, follow">` |
+| 主站构建 | 不设置变量，不输出 canonical / noindex，搜索引擎正常收录 |
+| 适用范围 | 路径结构与主站一致的镜像站（例如 `cf.inaline.net`）；若镜像部署在子路径，需同步调整 canonical 拼接 |
+| 多语言 | 真实翻译站点应使用自指 canonical + `hreflang` 互链，而不是 `noindex`；当前实现针对同内容镜像 |
+| 构建期 vs 请求期 | 搜索引擎读取构建产物；URL 查询参数或前端 JS 注入的 meta 不会被可靠识别，因此使用构建期环境变量 |
+| 配置示例 | `SEO_MIRROR_OF=https://inaline.net hugo --minify --baseURL https://cf.inaline.net/` |
