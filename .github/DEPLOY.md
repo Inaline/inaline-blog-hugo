@@ -109,10 +109,46 @@ gh secret set DEPLOY_SSH_KEY < deploy_key
 rm deploy_key deploy_key.pub
 ```
 
-## 关于 Waline
+## Waline 服务
 
-工作流只部署静态站点，Waline 是独立服务。
+工作流只部署静态站点；Waline 是同一台服务器上的独立 Node 服务，不使用 Docker。
 
-1. `main` 分支 `hugo.yaml` 的 `params.waline.server` 应为 `https://waline.inaline.net`（`develop` 上仍是本地 `http://localhost:8360`）。
-2. Waline 服务端的 `SECURE_DOMAINS` 需包含 `inaline.net`；若 `www.inaline.net` 尚未 301，也要一并加上。
-3. Waline 不要放在站点根目录下；若未来放入 `/www/wwwroot/inaline.net/waline/`，必须给 rsync 追加 `--exclude=waline/`，否则会被 `--delete-delay` 删除。
+### 当前部署
+
+| 项目 | 值 |
+| --- | --- |
+| 访问地址 | `https://waline.inaline.net`（宝塔站点 + 反向代理，强制 HTTPS） |
+| 反代目标 | `http://127.0.0.1:8360`（在宝塔面板配置，不写入手工 vhost） |
+| 运行方式 | systemd `waline.service`，已 enable，开机自启 |
+| Node | 26.13.1，`/usr/local/bin/node` |
+| 程序目录 | `/opt/waline` |
+| 配置 | `/opt/waline/.env`（600，`waline:waline`） |
+| 数据库 | `/opt/waline/data/waline.sqlite`（SQLite，官方模板初始化） |
+| 运行用户 | 系统用户 `waline`，服务启用 `ProtectSystem=strict` 等加固 |
+| 端口 | `8360` 仅本机可达，UFW 默认拒绝外网直连（实测超时） |
+
+- `SECURE_DOMAINS` 必须包含 `inaline.net`、`www.inaline.net` 和管理后台自身 `waline.inaline.net`。缺少后台域名时，`/ui` 的注册/登录请求会返回 403。
+- 首个注册用户自动成为管理员，注册入口为 `https://waline.inaline.net/ui/register`。
+- 证书由宝塔面板申请，站点已开启强制 HTTPS。
+
+### 配置与运维
+
+1. `main` 分支 `hugo.yaml` 的 `params.waline.server` 为 `https://waline.inaline.net`；`develop` 保持本地 `http://localhost:8360`。
+2. Waline 独立运行在 `/opt/waline`，不在 Hugo 站点根目录下，因此不会被 `--delete-delay` 删除。
+3. 常用命令：
+
+   ```bash
+   systemctl status waline
+   systemctl restart waline
+   journalctl -u waline -f
+   ```
+
+4. 升级 Waline：
+
+   ```bash
+   cd /opt/waline
+   npm install --omit=dev --no-audit --no-fund @waline/vercel@<版本>
+   systemctl restart waline
+   ```
+
+5. 备份：复制 `/opt/waline/data/waline.sqlite`；若数据库使用 WAL，建议先停服务或用 `sqlite3 .backup`。
