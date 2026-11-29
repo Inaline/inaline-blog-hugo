@@ -7,6 +7,7 @@
 | 用途 | 地址 |
 | --- | --- |
 | 博客站点 | `https://inaline.net`（443，canonical） |
+| Cloudflare 镜像 | `https://cf.inaline.net`（Cloudflare 静态副本，与主站共用 Waline） |
 | WWW | 当前 DNS 无 `www` 解析，未做 301；如需启用需补 A/CNAME 和 nginx server 块 |
 | Waline | `https://waline.inaline.net`（443） |
 | SSH | `root@154.219.117.48:22`（仅管理员，密钥登录） |
@@ -127,9 +128,11 @@ rm deploy_key deploy_key.pub
 | 运行用户 | 系统用户 `waline`，服务启用 `ProtectSystem=strict` 等加固 |
 | 端口 | `8360` 仅本机可达，UFW 默认拒绝外网直连（实测超时） |
 
-- `SECURE_DOMAINS` 必须包含 `inaline.net`、`www.inaline.net` 和管理后台自身 `waline.inaline.net`。缺少后台域名时，`/ui` 的注册/登录请求会返回 403。
+- `SECURE_DOMAINS` 必须包含所有会调用评论接口的前端来源：`inaline.net`、`www.inaline.net`、`cf.inaline.net`，以及管理后台自身 `waline.inaline.net`。缺少后台域名时，`/ui` 的注册/登录请求会返回 403；缺少镜像域名时，镜像站点的评论请求会 403。
+- 多个前端共用同一个 Waline 和同一个 SQLite 数据库，评论按 `path` 共享：同一篇文章在 `inaline.net` 和 `cf.inaline.net` 下显示同一组评论。若需要分站独立评论，需要给镜像站点的评论 path 加前缀，或部署独立实例。
 - 首个注册用户自动成为管理员，注册入口为 `https://waline.inaline.net/ui/register`。
 - 证书由宝塔面板申请，站点已开启强制 HTTPS。
+- Waline 重启后 worker 需要约 10–15 秒完成初始化，期间反向代理会短暂返回 502，属正常现象。
 
 ### 配置与运维
 
