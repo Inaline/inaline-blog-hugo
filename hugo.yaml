@@ -17,11 +17,13 @@ permalinks:
     tags: "/tags/:slug/"
     categories: "/categories/:slug/"
 
-# 搜索索引：首页额外输出 /index.json，供全屏搜索与 /search/ 页懒加载
+# 首页输出：HTML + 搜索索引 /index.json（供全屏搜索与 /search/ 页懒加载）
+# + RSS /index.xml（页脚与侧栏的 RSS 链接）
 outputs:
   home:
     - HTML
     - JSON
+    - RSS
 
 # 镜像站 SEO 开关（DESIGN.md §11）：Hugo 默认只允许模板读取 HUGO_ / CI 前缀的
 # 环境变量；这里显式放行构建期使用的 SEO_MIRROR_OF。
