@@ -11,8 +11,7 @@
 | 节点 | 地址 |
 | --- | --- |
 | 香港轻量云服务器 | <https://inaline.net> |
-| GitHub Pages | <https://inaline.github.io> |
-| Cloudflare Pages | <https://inaline-blog.pages.dev> |
+| Cloudflare Pages | <https://cf.inaline.net> |
 
 ## 相关项目
 
