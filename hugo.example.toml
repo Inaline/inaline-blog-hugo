@@ -48,6 +48,11 @@ hasCJKLanguage = true
   description = "个人技术博客"
   author = "博主昵称"
 
+  # 站点图标（favicon）：网络地址（http/https）原样引用，本地图片写 assets 下的路径
+  # （如 images/favicon.png，构建时自动指纹化）。留空 / 删除 → 不输出 <link rel="icon">。
+  # 需要时取消注释并准备对应图片：
+  # favicon = "images/favicon.png"
+
   # 文章末尾信息卡的许可协议。
   # name 留空 / 整块删掉 → 显示"保留所有权利"；url 留空 → 只显示名称
   [params.article_meta.license]

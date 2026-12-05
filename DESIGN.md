@@ -1249,6 +1249,8 @@ comments: true     # 可选；仅 true 渲染评论区
 
 ## 11. SEO 与镜像站点 ✅
 
+站点图标（favicon）由 `params.favicon` 配置：网络地址（http / https / 协议相对）原样引用，本地图片写 assets 路径并在构建时指纹化（换图后 URL 自动更新，绕过浏览器对 favicon 的强缓存）。留空 / 删除则不输出 `<link rel="icon">`；资源找不到时构建告警，同样不输出。示例站点使用 `assets/images/favicon.png`（网络头像转存为本地 PNG）。
+
 站点默认保持可索引；只有在“镜像构建”时，`head.html` 才输出镜像声明。
 
 | 项 | 规格 |
