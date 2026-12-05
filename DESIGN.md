@@ -1319,12 +1319,13 @@ comments: true     # 可选；仅 true 渲染评论区
 | 悬停 | 描边转 `--color-primary`，卡片 `translateY(-2px)`，名称转主题色，外链箭头淡入；`:focus-visible` 同样亮起并加主题色描边；不改变整卡背景 |
 | 链接 | 外链 `target="_blank"` + `rel="noopener"`；站内路径（`/` 开头）过 `relURL`，当前页打开 |
 | 语义 | `<ul>` / `<li>` / `<a>`；缩略图与图标 `alt=""`（名称已提供文字），箭头 `aria-hidden`；图标带 `data-lightbox-ignore`，不参与图片预览，光标保持手型 |
-| 占位数据 | 示例六个站点写在 `content/links.md`；缩略图 / 图标为 `assets/images/links/cover-1…6.svg` 与 `logo-1…6.svg`，上线前替换为真实站点素材 |
+| 数据与缩略图 | 友链写在 `content/links.md`；缩略图由 `scripts/screenshot-friend-links.py` 批量生成（1920×1080 视口截图后压成 1280×720 JPEG），存放在 `assets/images/links/`，文件名由域名生成 |
 
 ### 10.5 维护约定
 
 - 新增自定义页：新建 `content/<slug>.md`，按 §10.1 的 front matter 选择 hero / plain；hero 页标题写 front matter，plain 页标题写正文 `#`。
 - 友链数据与页面文案同在 `content/links.md`；新增站点只加一条 YAML 条目，图片既可以是网络 URL，也可以放进 `assets/` 后用相对路径引用。
+- 新增站点后运行 `python3 scripts/screenshot-friend-links.py --only <slug>` 生成缩略图，再把 `cover: images/links/<slug>.jpg` 写进条目；站点暂时不可访问时，把整条 YAML 注释掉并注明原因。
 - 自定义页不属于 posts 分区，不会进入文章列表 / 归档；需要作为文章发布的内容请放进 `content/posts/`。
 
 ---
