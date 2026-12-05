@@ -1,0 +1,15 @@
+{{- /*
+  robots.txt（DESIGN.md §11）
+
+  主站：允许抓取、屏蔽搜索结果页，并声明 sitemap。
+  镜像站（SEO_MIRROR_OF / params.seo.mirror_of）：页面已输出 noindex，这里不声明
+  指向镜像自身的 sitemap，避免把重复 URL 再提交给搜索引擎。
+*/ -}}
+{{- $seo := default (dict) site.Params.seo -}}
+{{- $mirrorOf := or (getenv "SEO_MIRROR_OF") $seo.mirror_of -}}
+User-agent: *
+Allow: /
+Disallow: /search/
+{{ if not $mirrorOf }}
+Sitemap: {{ "sitemap.xml" | absURL }}
+{{ end -}}

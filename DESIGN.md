@@ -288,6 +288,7 @@ themes/inaline-theme/
     ├── baseof.html
     ├── home.html / page.html / section.html / taxonomy.html / term.html  # taxonomy：分类 / 标签索引页；term：词条页（§7.12）
     ├── index.json                 # 首页 JSON 输出：搜索索引 /index.json（§7.15）
+    ├── robots.txt                 # robots.txt 输出：屏蔽 /search/、声明 sitemap（§11）
     ├── _markup/render-codeblock.html  # 代码块 macOS 窗口外壳（§9.4）
     ├── _markup/render-blockquote.html # 引用块开引号（§9.4）
     ├── _markup/render-table.html      # 表格外层滚动容器（§9.4）
@@ -302,7 +303,8 @@ themes/inaline-theme/
     ├── shortcodes/
     │   └── friend-links.html      # 友链站点卡片网格（§10）
     └── partials/
-        ├── head.html              # meta、主题内联脚本、字体、CSS
+        ├── head.html              # meta、Open Graph / Twitter、主题内联脚本、字体、CSS
+        ├── json-ld.html           # JSON-LD 结构化数据（§11）
         ├── header.html            # Header 外壳
         ├── mobile-menu.html       # 移动端抽屉菜单：博主信息 + 页面 / 分类选项卡（§6.9）
         ├── mobile-menu-nav.html   # 抽屉页面树递归渲染（§6.9）
@@ -505,7 +507,7 @@ Swup 的替换方式是**容器元素 clone 后 `replaceWith`**，不是只换 i
 | 钩子 | 行为 |
 | --- | --- |
 | `visit:start` | 首次导航加 `is-swup-nav`；执行 `inalinePageTeardown()`；关闭搜索浮层 / 移动抽屉 / 图片预览，并兜底移除 `search-open`、`is-menu-open`、`is-lightbox-open` 三个滚动锁 |
-| `content:replace` | 默认处理器已替换容器并写入 `<title>`；随后同步 body 的 `has-hero` / `has-post-hero`、`meta[name=description]`、`meta[name=robots]`、`link[rel=canonical]`、搜索浮层 `--search-cover` |
+| `content:replace` | 默认处理器已替换容器并写入 `<title>`；随后同步 body 的 `has-hero` / `has-post-hero`、`meta[name=description]`、`meta[name=robots]`、`link[rel=canonical]`、OG / Twitter / article 元信息、`#inaline-jsonld`、搜索浮层 `--search-cover` |
 | `page:view` | 依次调用 `inalineInit` → `inalinePageInit` → `inalineCommentInit` → `inalineWalineStatsInit` → `inalineSearchInit`；每个模块独立 try/catch，单个失败不中断导航 |
 | `visit:end` | 焦点移到新的 `#swup-main main`（`preventScroll`），并把新标题写入 `[data-swup-announcer]`（`aria-live="polite"`） |
 
@@ -1331,6 +1333,12 @@ comments: true     # 可选；仅 true 渲染评论区
 
 站点图标（favicon）由 `params.favicon` 配置：网络地址（http / https / 协议相对）原样引用，本地图片写 assets 路径并在构建时指纹化（换图后 URL 自动更新，绕过浏览器对 favicon 的强缓存）。留空 / 删除则不输出 `<link rel="icon">`；资源找不到时构建告警，同样不输出。示例站点使用 `assets/images/favicon.png`（网络头像转存为本地 PNG）。
 
+**Open Graph / Twitter Card**：每页输出 `og:type`、`og:title`、`og:description`、`og:url`、`og:site_name`、`og:locale` 与 `twitter:card` / `twitter:title` / `twitter:description`；posts / moments 的页面额外输出 `article:published_time` / `article:modified_time` / `article:tag`，`og:type` 为 `article`。`og:image` 取页面封面，缺省回退封面池第一张，统一转成绝对 URL，并同步输出 `og:image:alt` / `twitter:image`。
+
+**JSON-LD**：首页输出 `WebSite`（含指向 `/search/?q=` 的 `SearchAction`）与 `Person`；posts / moments 的页面输出 `BlogPosting`（headline、description、image、datePublished、dateModified、author、publisher、articleSection、keywords）；section / taxonomy / term 输出 `CollectionPage`，搜索页 `SearchResultsPage`，其余页面 `WebPage`。脚本固定 `id="inaline-jsonld"`，Swup 导航时整块同步。
+
+**robots.txt**：`enableRobotsTXT: true` 配合 `layouts/robots.txt`，主站输出 `Allow: /`、`Disallow: /search/` 与 `Sitemap` 声明；镜像构建省略 Sitemap 行。`/search/` 同时在 `content/search/_index.md` 设置 `sitemap.disable: true`，避免 sitemap 提交被 robots 拦截。
+
 站点默认保持可索引；只有在“镜像构建”时，`head.html` 才输出镜像声明。
 
 | 项 | 规格 |
@@ -1342,5 +1350,5 @@ comments: true     # 可选；仅 true 渲染评论区
 | 适用范围 | 路径结构与主站一致的镜像站（例如 `cf.inaline.net`）；若镜像部署在子路径，需同步调整 canonical 拼接 |
 | 多语言 | 真实翻译站点应使用自指 canonical + `hreflang` 互链，而不是 `noindex`；当前实现针对同内容镜像 |
 | 构建期 vs 请求期 | 搜索引擎读取构建产物；URL 查询参数或前端 JS 注入的 meta 不会被可靠识别，因此使用构建期环境变量 |
-| SPA 导航 | Swup 在 `content:replace` 同步 `<title>`、`meta[name=description]`、`meta[name=robots]` 与 `link[rel=canonical]`，与整页加载的结果保持一致（§5.5） |
+| SPA 导航 | Swup 在 `content:replace` 同步 `<title>`、`meta[name=description]`、`meta[name=robots]`、`link[rel=canonical]`、OG / Twitter / article 元信息与 `#inaline-jsonld`，与整页加载的结果保持一致（§5.5） |
 | 配置示例 | `SEO_MIRROR_OF=https://inaline.net hugo --minify --baseURL https://cf.inaline.net/` |
