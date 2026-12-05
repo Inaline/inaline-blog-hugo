@@ -7,6 +7,23 @@
 {{ with or .Description (.Summary | plainify) site.Params.description }}<meta name="description" content="{{ . | truncate 160 }}">{{ end }}
 {{ with site.Params.author }}<meta name="author" content="{{ . }}">{{ end }}
 
+{{/* 站点图标（DESIGN.md §11）：params.favicon 支持网络地址（http/https/协议相对）
+     与 assets 路径。本地图片指纹化，换图标后 URL 随之变化，绕过浏览器对 favicon
+     的强缓存；未配置 / 资源找不到时不输出，由浏览器回退请求 /favicon.ico。 */}}
+{{ with site.Params.favicon }}
+  {{ $src := . }}
+  {{ if or (hasPrefix $src "http://") (hasPrefix $src "https://") (hasPrefix $src "//") }}
+  <link rel="icon" href="{{ $src }}">
+  {{ else }}
+    {{ with resources.Get $src }}
+      {{ $icon := . | fingerprint }}
+  <link rel="icon" href="{{ $icon.RelPermalink }}" type="{{ $icon.MediaType.Type }}">
+    {{ else }}
+      {{ warnf "head: 找不到 favicon 资源 %q" $src }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+
 {{/* SEO：镜像站点声明（DESIGN.md §11）。构建时设置 SEO_MIRROR_OF（主站根地址）
      或 params.seo.mirror_of 后，当前页 canonical 指回主站同路径并输出 noindex，
      避免镜像站与主站争抢收录；主站构建不设置，保持可索引。 */}}
