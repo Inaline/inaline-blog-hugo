@@ -7,9 +7,12 @@
 {{- $terms := slice -}}
 {{- with site.Taxonomies.categories }}{{ $terms = .ByCount }}{{ end -}}
 {{- if $terms }}
-  <ul class="mobile-menu-list mobile-menu-category-list">
+  {{- /* level-1：分类是顶级列表，不套用子级缩进，卡片行与页面 tab 同宽 */ -}}
+  <ul class="mobile-menu-list mobile-menu-list--level-1 mobile-menu-category-list">
     {{- range $terms -}}
       {{- $termPage := .Page -}}
+      {{- /* 图标取词条 _index.md 的 icon；未配置时用文件夹兜底，保证与页面 tab 的卡片行同构 */ -}}
+      {{- $icon := $termPage.Params.icon | default "fa-regular fa-folder" -}}
       {{- $current := eq $page.RelPermalink $termPage.RelPermalink -}}
       {{- $active := $current -}}
       {{- if and (not $active) $page.IsPage -}}
@@ -19,6 +22,7 @@
       {{- end -}}
       <li class="mobile-menu-item">
         <a class="mobile-menu-link mobile-menu-category-link{{ if $active }} is-active{{ end }}" href="{{ $termPage.RelPermalink }}"{{ if $current }} aria-current="page"{{ end }}>
+          <i class="{{ $icon }} mobile-menu-icon" aria-hidden="true"></i>
           <span class="mobile-menu-label">{{ $termPage.LinkTitle }}</span>
           <span class="mobile-menu-count">{{ .Count }}</span>
         </a>

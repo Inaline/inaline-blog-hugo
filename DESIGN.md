@@ -538,7 +538,7 @@ Swup 的替换方式是**容器元素 clone 后 `replaceWith`**，不是只换 i
 - 固定顶部：`position: fixed`，高度 `--header-height`（56px），`z-index: var(--z-header)`。
   用 `fixed` 而非 `sticky`，整页背景（首页 / 分类 / 标签词条页）和首页 Hero 才能从 `y=0` 铺满并钻到 Header 底下。
 - 背景 `--header-bg` + `backdrop-filter: blur(--header-blur)`；用 `--shadow-header` 分层，不用分割线。
-- 内部三栏 Grid：`grid-template-columns: 1fr auto 1fr`，容器 `--container-width`，左右内边距 `--space-5`。中间导航绝对居中，不因左右宽度不等而偏移。
+- 内部三栏 Grid：`grid-template-columns: 1fr auto 1fr`，容器 `--container-width`，左右内边距 `--space-5`（`≤560px` 收为 `--space-4`，见 §6.9）。中间导航绝对居中，不因左右宽度不等而偏移。
 - 左 / 中 / 右三组显式 `grid-column: 1 / 2 / 3`：移动端中部导航 `display: none` 后，栅格自动排布不会把右操作区挤到第 2 列，两个按钮仍贴最右。
 - 进场：`.header-inner` 从上方 8px 淡入落位，`--duration-reveal`（§5.3）；`prefers-reduced-motion` 下直接显示。
 - 滚动态：滚动超过 8px 加 `.is-scrolled`，阴影升为 `--shadow-md`。
@@ -653,6 +653,7 @@ menu:
 | 项 | 规格 |
 | --- | --- |
 | 断点 | `max-width: 768px`：`.site-nav` 隐藏、`.menu-toggle` 显示；`min-width: 769px`：`.mobile-menu-root` 不渲染 |
+| 左右留白 | `≤560px`：`.header-inner` 左右内边距从 `--space-5` 收到 `--space-4`，与正文容器同档，Logo 与右侧按钮随之贴近屏幕边缘 |
 | 菜单按钮 | `.action-btn.menu-toggle`（36×36），`fa-bars`；`aria-label`、`aria-controls="mobile-menu"`、`aria-expanded`、`aria-haspopup="dialog"` |
 | 遮罩 | 全屏 fixed，`--menu-overlay` + `blur(--menu-overlay-blur)`；`z-index: --z-menu-overlay`；点击关闭，`touch-action: none` 阻止背景橡皮筋滚动 |
 | 抽屉 | 左侧 fixed，宽 `80vw`、上限 300px，高 `100dvh`，底色 `--color-elevated`，`--shadow-dropdown`，`z-index: --z-menu`；`translateX(-100%) → 0`，`--duration-base` |
@@ -660,7 +661,7 @@ menu:
 | 滚动锁 | `body.is-menu-open { overflow: hidden; }`；抽屉头（博主信息 + 选项卡）固定，只有列表区滚动，`overscroll-behavior: contain` |
 | 内容 | 博主信息（复用 `sidebar-profile.html`，在抽屉里去掉卡片底色 / 阴影 / 圆角，只留底部分隔线）+「页面 / 分类」选项卡；标签、最新文章、近期评论暂不进入抽屉，留给后续移动端两栏合一方案 |
 | 页面 tab | `menu.main` 递归；有子项的节点为可展开按钮，选中分支默认展开；当前项 `.is-active` + `aria-current="page"`，父级同步高亮 |
-| 分类 tab | `site.Taxonomies.categories.ByCount` 全量渲染（抽屉可滚动）；当前词条页，或文章 front matter 的 `categories` 命中词条时选中 |
+| 分类 tab | `site.Taxonomies.categories.ByCount` 全量渲染（抽屉可滚动）；当前词条页，或文章 front matter 的 `categories` 命中词条时选中。每条与页面 tab 同款卡片行（顶级列表不缩进）：图标 + 名称 + 文章数；图标取词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder` |
 | 选项卡 | `role=tablist / tab / tabpanel`，`aria-selected` 与 `tabindex` 同步；左右方向键切换；切换只切 `hidden`，焦点留在 tab 上 |
 | 折叠 | 子菜单用 `grid-template-rows: 0fr → 1fr` 展开 / 收起；收起时加 `inert`，展开时撤销，隐藏链接不进入 Tab 与读屏树 |
 | 焦点 | 打开后焦点落在关闭按钮；Tab / Shift+Tab 在抽屉内循环；`inert` + `aria-hidden` 随开合同步 |
@@ -840,9 +841,9 @@ menu:
 - 配置 `params.sidebar.categories`：`enable`、`title`（默认"分类"）、`count`（默认 8）。
 - 数据取 `site.Taxonomies.categories`，按文章数降序取前 `count` 项；没有分类时整卡不渲染。
 - 标题行：`fa-regular fa-folder-open` 图标 + 文案，规格同最新文章卡。
-- 列表每条为整行链接：分类名（`0.875rem`，超长省略）靠左，文章数（`0.75rem`，`--color-text-muted`，等宽数字）靠右。
+- 列表每条为整行链接：分类图标（取词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder`，`0.8125rem`）作行首，分类名（`0.875rem`，`flex: 1`，超长省略）跟随其后，文章数（`0.75rem`，`--color-text-muted`，等宽数字）贴行尾。
 - 行内边距 `--space-1 --space-2`、圆角 `--radius-sm`；列表左右各外扩 `--space-2`，悬停的 `--color-bg` 浅底能贴到卡片内边距边缘，文字仍与标题对齐。
-- 悬停：行底铺 `--color-bg`，分类名转主题色；`reduced-motion` 下取消过渡。
+- 悬停：行底铺 `--color-bg`，分类名与图标转主题色；`reduced-motion` 下取消过渡。
 
 **标签卡**：
 

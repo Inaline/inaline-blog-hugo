@@ -457,7 +457,6 @@
 .category-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
@@ -471,7 +470,20 @@
   }
 }
 
+// 与抽屉菜单的分类行同款：图标作行首标识，名称吃掉剩余宽度，数量贴行尾。
+// 图标取词条 _index.md 的 icon（缺省文件夹），颜色随名称一起在悬停时转主题色
+.category-icon {
+  flex: none;
+  width: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1;
+  text-align: center;
+  transition: color var(--duration-fast) var(--ease);
+}
+
 .category-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--color-text);
   text-overflow: ellipsis;
@@ -479,7 +491,8 @@
   transition: color var(--duration-fast) var(--ease);
 }
 
-.category-item:hover .category-name {
+.category-item:hover .category-name,
+.category-item:hover .category-icon {
   color: var(--color-primary);
 }
 
@@ -716,6 +729,7 @@ body:has(.site-header.is-hidden) .layout--post .sidebar-sticky {
   .latest-item,
   .comment-name,
   .category-item,
+  .category-icon,
   .category-name,
   .tag-chip,
   .toc-link,
