@@ -9,6 +9,11 @@
  *  - data-lightbox-src 指定大图地址（缩略图场景），
  *    data-lightbox-caption 覆盖图注（默认取 alt）。
  *
+ * 切换采用三张图的滑动窗口：DOM 里只保留「上一张 / 当前 / 下一张」，
+ * 横向拖动时整条 track 跟手位移；提交后把离场的那张循环复用为新的远端图，
+ * 不渲染整组图片，也不整页重建。缩放 / 旋转仍只作用于当前 img，
+ * 与 track 的横向位移互不干扰。
+ *
  * 点击用事件委托、分组在点击时现算，Waline 等后插入的图片无需重新初始化。
  * 这是全局脚本（同 main.js），页面切换复用一套监听即可。
  */
@@ -19,22 +24,25 @@
   var IGNORE_SELECTOR = '[data-lightbox-ignore], .wl-emoji';
   var MAX_SCALE = 4;
   var ZOOM_STEP = 0.5;
-  var SWIPE_X = 56;      // 横向切换的最小拖动距离
-  var SWIPE_DOWN = 80;   // 下滑关闭的最小距离
-  var SPINNER_DELAY = 200; // 超过这个时间还没加载完才露 spinner，缓存图片不闪
+  var SWIPE_DOWN = 80;        // 下滑关闭的最小距离
+  var AXIS_LOCK = 8;          // 判定横 / 竖手势前允许的抖动
+  var COMMIT_RATIO = 0.25;    // 横向拖动超过轨道宽度的这个比例即提交
+  var COMMIT_MAX = 140;       // 宽屏上不按比例放大提交距离
+  var COMMIT_MIN = 32;        // 快速轻扫时允许更短的距离
+  var FLICK_VELOCITY = 0.5;   // 快速轻扫的速度阈值（px/ms）
+  var SPINNER_DELAY = 200;    // 超过这个时间还没加载完才露 spinner，缓存图片不闪
+  var SLIDE_FALLBACK = 500;   // 轨道动画约 400ms，超时兜底
 
   var initialized = false;
   var ui = null;
   var gallery = [];
+  var slides = [];
   var index = 0;
   var scale = 1;
   var tx = 0;
   var ty = 0;
   // 连续角度，不取模：每次 ±90° 都朝同方向转，避免 270° → 0° 被补间成反向 270°
   var rotation = 0;
-  var loadToken = 0;     // 快速切图时作废上一次的 load / 定时器
-  var spinnerTimer = null;
-  var switchAnim = null;
   var isOpen = false;
   var lastFocus = null;
   var pointers = {};
@@ -43,6 +51,16 @@
   var closeTimer = null;
   var stageSize = null; // 舞台内容区尺寸缓存，resize / 重新打开时失效
 
+  // 轨道状态：null 表示静止；switch 表示正在切换；snap 表示松手回弹
+  var trackPhase = null;
+  var switchDirection = 1;
+  var switchTarget = 0;
+  var switchToken = 0;
+  var switchTimer = null;
+  var trackX = 0;         // 当前轨道的水平位移，用于判断是否真的需要补间
+  var pendingDelta = 0;   // 切换动画期间累计的按钮 / 键盘请求
+  var suppressClick = false;
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -50,6 +68,11 @@
   function prefersReducedMotion() {
     return window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function wrap(position) {
+    var len = gallery.length;
+    return len ? ((position % len) + len) % len : 0;
   }
 
   /** 图片地址：优先显式大图，其次浏览器已选中的 currentSrc，最后退回 src */
@@ -92,13 +115,27 @@
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
 
-  /** 未缩放的图片中心 = 舞台内容区中心（图片由 flex 居中） */
+  /** 未缩放的图片中心 = 舞台中心（图片由 slide 的 flex 居中） */
   function stageCenter() {
     var rect = ui.stage.getBoundingClientRect();
     return {
       x: rect.left + ui.stage.clientWidth / 2,
       y: rect.top + ui.stage.clientHeight / 2
     };
+  }
+
+  /** 轨道宽度：一张图的宽度，也是切一张图要位移的距离 */
+  function trackWidth() {
+    return ui.track.clientWidth || ui.stage.clientWidth || 1;
+  }
+
+  function setTrackPosition(x) {
+    trackX = x;
+    ui.track.style.transform = 'translate3d(' + x + 'px, 0, 0)';
+  }
+
+  function setTrackTransition(animate) {
+    ui.track.classList.toggle('is-animating', !!animate);
   }
 
   function buildUi() {
@@ -110,10 +147,22 @@
     lb.setAttribute('role', 'dialog');
     lb.setAttribute('aria-modal', 'true');
     lb.setAttribute('aria-label', '图片预览');
-    lb.innerHTML = [
-      '<div class="lightbox-stage" data-lightbox-stage>',
+
+    // 三张 slide 固定存在，切换时只换内容和偏移；离场的那张循环复用
+    var slideHtml = [
+      '<div class="lightbox-slide">',
       '  <div class="lightbox-loader" aria-hidden="true"></div>',
       '  <img class="lightbox-image" alt="" draggable="false">',
+      '</div>'
+    ].join('');
+
+    lb.innerHTML = [
+      '<div class="lightbox-stage" data-lightbox-stage>',
+      '  <div class="lightbox-track" data-lightbox-track>',
+      slideHtml,
+      slideHtml,
+      slideHtml,
+      '  </div>',
       '  <p class="lightbox-caption" hidden></p>',
       '</div>',
       '<button type="button" class="lightbox-button lightbox-close" aria-label="关闭图片预览">',
@@ -149,10 +198,24 @@
     ].join('');
     document.body.appendChild(lb);
 
+    var slideEls = [];
+    Array.prototype.forEach.call(lb.querySelectorAll('.lightbox-slide'), function (el) {
+      slideEls.push({
+        el: el,
+        img: el.querySelector('img'),
+        source: null,
+        src: null,
+        token: 0,
+        timer: null
+      });
+    });
+
     ui = {
       root: lb,
       stage: lb.querySelector('[data-lightbox-stage]'),
-      image: lb.querySelector('.lightbox-image'),
+      track: lb.querySelector('[data-lightbox-track]'),
+      slideEls: slideEls,
+      image: slideEls[1].img,
       caption: lb.querySelector('.lightbox-caption'),
       counter: lb.querySelector('.lightbox-counter'),
       sep: lb.querySelector('.lightbox-toolbar-sep'),
@@ -167,6 +230,7 @@
       reset: lb.querySelector('.lightbox-reset')
     };
 
+    slides = slideEls.slice();
     bindUi();
   }
 
@@ -174,8 +238,8 @@
     var el = ui;
 
     el.close.addEventListener('click', close);
-    el.prev.addEventListener('click', function () { show(index - 1, true); });
-    el.next.addEventListener('click', function () { show(index + 1, true); });
+    el.prev.addEventListener('click', function () { requestSwitch(-1); });
+    el.next.addEventListener('click', function () { requestSwitch(1); });
     el.rotateLeft.addEventListener('click', function () { rotateBy(-90); });
     el.rotateRight.addEventListener('click', function () { rotateBy(90); });
     el.zoomIn.addEventListener('click', function () {
@@ -184,106 +248,119 @@
     el.zoomOut.addEventListener('click', function () {
       zoomTo(scale - ZOOM_STEP, stageCenter(), false);
     });
-    el.reset.addEventListener('click', function () { resetView(true); });
-
-    // 点空白遮罩关闭；点图片 / 图注不关闭
-    el.stage.addEventListener('click', function (e) {
-      if (e.target === el.stage) close();
+    el.reset.addEventListener('click', function () {
+      if (!trackPhase) resetView(true);
     });
+
+    // 点空白遮罩 / 空白 slide 关闭；拖动后的 click 由 suppressClick 吞掉
+    el.stage.addEventListener('click', onStageClick);
 
     el.stage.addEventListener('wheel', onWheel, { passive: false });
-    el.image.addEventListener('pointerdown', onPointerDown);
-    el.image.addEventListener('pointermove', onPointerMove);
-    el.image.addEventListener('pointerup', onPointerUp);
-    el.image.addEventListener('pointercancel', onPointerUp);
-    el.image.addEventListener('dblclick', onDoubleClick);
+    el.track.addEventListener('pointerdown', onPointerDown);
+    el.track.addEventListener('pointermove', onPointerMove);
+    el.track.addEventListener('pointerup', onPointerUp);
+    el.track.addEventListener('pointercancel', onPointerUp);
+    el.track.addEventListener('dblclick', onDoubleClick);
+    el.track.addEventListener('transitionend', onTrackTransitionEnd);
   }
 
-  /** 切图：新图从对应方向滑入；只做位移，不改透明度，避免画面忽明忽暗 */
-  function playSwitch(direction) {
-    if (!ui.image.animate || prefersReducedMotion()) return;
+  /** 给某张 slide 装载图片；只有地址变化时才重新加载并重置该图的变换 */
+  function assignSlide(slide, source) {
+    var src = source ? fullSrc(source) : '';
+    slide.source = source;
+    slide.img.alt = source ? (source.getAttribute('alt') || '') : '';
 
-    if (switchAnim) {
-      switchAnim.cancel();
-      switchAnim = null;
+    if (slide.src === src) return;
+
+    slide.src = src;
+    var token = ++slide.token;
+
+    if (slide.timer) {
+      clearTimeout(slide.timer);
+      slide.timer = null;
     }
+    slide.el.classList.remove('is-loading', 'is-error');
 
-    switchAnim = ui.image.animate([
-      { translate: (direction * 28) + 'px 0' },
-      { translate: '0 0' }
-    ], {
-      duration: 450,
-      easing: 'cubic-bezier(.22, 1, .36, 1)'
-    });
-    switchAnim.onfinish = function () { switchAnim = null; };
-  }
-
-  function show(nextIndex, animate) {
-    var len = gallery.length;
-    if (!len) return;
-
-    var from = index;
-    // 循环切换：第一张的上一张是最后一张
-    index = ((nextIndex % len) + len) % len;
-    // 1 = 从右侧滑入（下一张），-1 = 从左侧滑入（上一张）
-    var direction = (index === from + 1 || (from === len - 1 && index === 0)) ? 1 : -1;
-
-    // 切图时把上一张的缩放 / 旋转平滑归位（首张打开时直接归位，避免开场动画）
-    resetView(!!animate);
-
-    var source = gallery[index];
-    var src = fullSrc(source);
-    var caption = source.getAttribute('data-lightbox-caption') ||
-      source.getAttribute('alt') || '';
-    var token = ++loadToken;
-    var settled = false;
-
-    if (spinnerTimer) {
-      clearTimeout(spinnerTimer);
-      spinnerTimer = null;
-    }
-    ui.root.classList.remove('is-error', 'is-loading');
-    ui.image.alt = source.getAttribute('alt') || '';
+    // 复用节点前清掉上一位图的缩放 / 旋转，避免旧变换闪一下
+    slide.img.style.transition = 'none';
+    slide.img.style.transform = '';
+    void slide.img.offsetWidth;
+    slide.img.style.transition = '';
 
     function settle(ok) {
-      if (token !== loadToken || settled) return;
-      settled = true;
-
-      if (spinnerTimer) {
-        clearTimeout(spinnerTimer);
-        spinnerTimer = null;
+      if (token !== slide.token) return;
+      if (slide.timer) {
+        clearTimeout(slide.timer);
+        slide.timer = null;
       }
-      ui.root.classList.remove('is-loading');
-
+      slide.el.classList.remove('is-loading');
       if (!ok) {
-        ui.root.classList.add('is-error');
+        slide.el.classList.add('is-error');
         return;
       }
-
-      if (animate) playSwitch(direction);
-
-      // 竖图旋转 90° 后要按新的外接框重新适配；图片尺寸此时才可知
-      if (normalizedRotation() % 180 !== 0) {
+      // 图片尺寸此时才可知：竖图旋转 90° / 270° 时按新外接框重新适配
+      if (isOpen && ui.image === slide.img && slide === slides[1] &&
+        normalizedRotation() % 180 !== 0) {
         clampPan();
         applyTransform(false);
       }
     }
 
-    ui.image.onload = function () { settle(true); };
-    ui.image.onerror = function () { settle(false); };
-    ui.image.src = src;
+    slide.img.onload = function () { settle(true); };
+    slide.img.onerror = function () { settle(false); };
 
-    if (ui.image.complete && ui.image.naturalWidth) {
+    // 先移除旧地址，避免慢网络下先闪出这张 slide 上一次显示的图片
+    slide.img.removeAttribute('src');
+    if (!src) return;
+
+    slide.img.src = src;
+
+    if (slide.img.complete && slide.img.naturalWidth) {
       settle(true);
     } else {
-      // 缓存图片会在延迟内直接 settle，spinner 根本不会出现；
-      // 只有真的慢到超过 SPINNER_DELAY 才露出来
-      spinnerTimer = setTimeout(function () {
-        if (token !== loadToken || settled) return;
-        ui.root.classList.add('is-loading');
+      // 缓存图片会在延迟内直接 settle，spinner 根本不会出现
+      slide.timer = setTimeout(function () {
+        if (token !== slide.token) return;
+        slide.el.classList.add('is-loading');
       }, SPINNER_DELAY);
     }
+  }
 
+  /** 以当前 index 为中心，给三张 slide 重新分配偏移与图片 */
+  function assignWindow() {
+    if (!gallery.length) return;
+
+    for (var i = 0; i < slides.length; i++) {
+      var offset = i - 1;
+      slides[i].el.style.transform = 'translateX(' + (offset * 100) + '%)';
+      // 只有当前 slide 参与读屏，前后两张只是预加载 / 滑动准备
+      if (i === 1) slides[i].el.removeAttribute('aria-hidden');
+      else slides[i].el.setAttribute('aria-hidden', 'true');
+
+      // 单图时不占三份 DOM 图片；多图时前后各留一张
+      var source = (gallery.length === 1 && i !== 1)
+        ? null
+        : gallery[wrap(index + offset)];
+      assignSlide(slides[i], source);
+    }
+  }
+
+  /** 预热切换后才会进入窗口的远端图（当前 ±2），减少下一次滑动等待 */
+  function preloadAhead(direction) {
+    if (gallery.length < 3) return;
+    var src = fullSrc(gallery[wrap(switchTarget + direction)]);
+    if (!src) return;
+    var img = new Image();
+    img.src = src;
+  }
+
+  function updateMeta(position) {
+    var len = gallery.length;
+    var source = gallery[position];
+    if (!source) return;
+
+    var caption = source.getAttribute('data-lightbox-caption') ||
+      source.getAttribute('alt') || '';
     ui.caption.textContent = caption;
     ui.caption.hidden = !caption;
 
@@ -292,26 +369,175 @@
     ui.next.hidden = single;
     ui.counter.hidden = single;
     ui.sep.hidden = single;
-    ui.counter.textContent = (index + 1) + ' / ' + len;
-
-    preload(index - 1);
-    preload(index + 1);
-  }
-
-  function preload(i) {
-    if (gallery.length < 2) return;
-    var src = fullSrc(gallery[(i + gallery.length) % gallery.length]);
-    if (!src) return;
-    var pre = new Image();
-    pre.src = src;
+    ui.counter.textContent = (position + 1) + ' / ' + len;
   }
 
   /**
-   * 以 point 为锚点缩放到 next。
-   * 设 stageCenter 为 c、平移为 t、缩放为 s，让屏幕点 p 下的内容在缩放前后不动：
-   *   t' = (p - c) - (s' / s) * (p - c - t)
+   * 切到相邻一张。拖动松手提交与按钮 / 键盘共用：
+   * track 从当前位置滑到 ±100%，结束后再重排 slide 并归零。
    */
+  function startSwitch(direction) {
+    if (!isOpen || gallery.length < 2 || trackPhase) return;
+
+    switchDirection = direction > 0 ? 1 : -1;
+    switchTarget = wrap(index + switchDirection);
+    trackPhase = 'switch';
+    switchToken++;
+
+    // 先把当前图的缩放 / 旋转平滑归位，再让整条 track 滑走
+    resetView(true);
+    updateMeta(switchTarget);
+    // 提前预热切换后会被循环复用的远端图，下一次滑动不空白
+    preloadAhead(switchDirection);
+
+    var targetX = -switchDirection * trackWidth();
+    var fromX = trackX;
+    setTrackTransition(true);
+    setTrackPosition(targetX);
+
+    if (prefersReducedMotion() || Math.abs(fromX - targetX) < 0.5) {
+      if (prefersReducedMotion()) {
+        finishSwitch();
+      } else {
+        requestAnimationFrame(function () {
+          if (trackPhase === 'switch') finishSwitch();
+        });
+      }
+      return;
+    }
+
+    var token = switchToken;
+    switchTimer = setTimeout(function () {
+      if (token === switchToken && trackPhase === 'switch') finishSwitch();
+    }, SLIDE_FALLBACK);
+  }
+
+  function finishSwitch() {
+    if (trackPhase !== 'switch') return;
+
+    trackPhase = null;
+    switchToken++;
+    if (switchTimer) {
+      clearTimeout(switchTimer);
+      switchTimer = null;
+    }
+
+    index = switchTarget;
+
+    // 把离场那张循环到远端：下一张时 [prev, cur, next] → [cur, next, prev]
+    if (switchDirection > 0) {
+      slides.push(slides.shift());
+    } else {
+      slides.unshift(slides.pop());
+    }
+
+    // 先换偏移再归零 track：调换在同一个绘制帧内完成，画面不闪
+    setTrackTransition(false);
+    setTrackPosition(0);
+    assignWindow();
+
+    ui.image = slides[1].img;
+    scale = 1;
+    tx = 0;
+    ty = 0;
+    rotation = 0;
+    applyTransform(true);
+    updateMeta(index);
+    processPending();
+  }
+
+  /** 未达到提交条件：轨道弹回原位 */
+  function snapTrackBack() {
+    if (trackPhase) return;
+
+    trackPhase = 'snap';
+    switchToken++;
+    var fromX = trackX;
+    setTrackTransition(true);
+    setTrackPosition(0);
+
+    if (prefersReducedMotion() || Math.abs(fromX) < 0.5) {
+      if (prefersReducedMotion()) {
+        finishSnapBack();
+      } else {
+        requestAnimationFrame(function () {
+          if (trackPhase === 'snap') finishSnapBack();
+        });
+      }
+      return;
+    }
+
+    var token = switchToken;
+    switchTimer = setTimeout(function () {
+      if (token === switchToken && trackPhase === 'snap') finishSnapBack();
+    }, SLIDE_FALLBACK);
+  }
+
+  function finishSnapBack() {
+    if (trackPhase !== 'snap') return;
+
+    trackPhase = null;
+    switchToken++;
+    if (switchTimer) {
+      clearTimeout(switchTimer);
+      switchTimer = null;
+    }
+    setTrackTransition(false);
+    setTrackPosition(0);
+    processPending();
+  }
+
+  /** 动画期间累计的切换请求，等本次结束后按顺序继续 */
+  function requestSwitch(delta) {
+    if (!isOpen || gallery.length < 2 || !delta) return;
+
+    delta = delta > 0 ? 1 : -1;
+    if (trackPhase) {
+      pendingDelta = clamp(pendingDelta + delta, -4, 4);
+      return;
+    }
+    if (gesture) return;
+
+    startSwitch(delta);
+  }
+
+  function processPending() {
+    if (!isOpen || !pendingDelta || trackPhase) return;
+
+    var delta = pendingDelta > 0 ? 1 : -1;
+    pendingDelta -= delta;
+    requestAnimationFrame(function () {
+      if (!isOpen) return;
+      if (trackPhase || gesture) {
+        // 被新手势 / 新动画占用：把请求放回去，等轨道空闲再处理
+        pendingDelta = clamp(pendingDelta + delta, -4, 4);
+        return;
+      }
+      startSwitch(delta);
+    });
+  }
+
+  function onTrackTransitionEnd(e) {
+    if (e.target !== ui.track || e.propertyName !== 'transform') return;
+    if (trackPhase === 'switch') finishSwitch();
+    else if (trackPhase === 'snap') finishSnapBack();
+  }
+
+  function onStageClick(e) {
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    if (e.target.closest('img')) return;
+    if (e.target === ui.stage || e.target === ui.track ||
+      e.target.classList.contains('lightbox-slide')) {
+      close();
+    }
+  }
+
+  /** 以 point 为锚点缩放到 next。 */
   function zoomTo(next, point, immediate) {
+    if (!isOpen || trackPhase) return;
     next = clamp(next, 1, MAX_SCALE);
     if (Math.abs(next - scale) < 0.001) return;
 
@@ -351,6 +577,7 @@
 
   /** 逆时针（-90）/ 顺时针（90）旋转：以图片中心为轴，平移归零 */
   function rotateBy(delta) {
+    if (!isOpen || trackPhase) return;
     rotation += delta; // 不取模，保证过渡始终朝点击方向走 90°
     tx = 0;
     ty = 0;
@@ -358,15 +585,16 @@
     applyTransform(false);
   }
 
-  /** 舞台内容区尺寸（去掉内边距），旋转后的适配按它计算 */
+  /** slide 内容区尺寸（去掉四周边距），旋转后的适配按它计算 */
   function stageContentSize() {
     if (stageSize) return stageSize;
 
-    var cs = window.getComputedStyle(ui.stage);
+    var slide = slides[1] ? slides[1].el : ui.track;
+    var cs = window.getComputedStyle(slide);
     stageSize = {
-      w: Math.max(0, ui.stage.clientWidth -
+      w: Math.max(0, slide.clientWidth -
         parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
-      h: Math.max(0, ui.stage.clientHeight -
+      h: Math.max(0, slide.clientHeight -
         parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom))
     };
     return stageSize;
@@ -431,11 +659,16 @@
   function onWheel(e) {
     if (!isOpen) return;
     e.preventDefault();
+    if (trackPhase || (gesture && gesture.mode === 'slide')) return;
     var factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
     zoomTo(scale * factor, { x: e.clientX, y: e.clientY }, true);
   }
 
   function onDoubleClick(e) {
+    if (!isOpen || trackPhase) return;
+    var img = e.target.closest('img');
+    if (!img || img !== ui.image) return;
+
     e.preventDefault();
     if (scale > 1.001) {
       resetZoom(false);
@@ -445,23 +678,42 @@
   }
 
   function onPointerDown(e) {
-    if (!isOpen) return;
+    if (!isOpen || trackPhase) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    e.preventDefault();
+    suppressClick = false;
     pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
     pointerCount++;
 
     if (pointerCount === 1) {
-      gesture = {
-        mode: scale > 1.001 ? 'pan' : 'swipe',
-        startX: e.clientX,
-        startY: e.clientY,
-        startTx: tx,
-        startTy: ty
-      };
-      ui.root.classList.toggle('is-dragging', gesture.mode === 'pan');
+      if (scale > 1.001) {
+        gesture = {
+          mode: 'pan',
+          startX: e.clientX,
+          startY: e.clientY,
+          startTx: tx,
+          startTy: ty
+        };
+        ui.root.classList.add('is-dragging');
+      } else {
+        gesture = {
+          mode: 'pending',
+          startX: e.clientX,
+          startY: e.clientY,
+          startTime: Date.now(),
+          dx: 0,
+          dy: 0
+        };
+        ui.root.classList.remove('is-dragging');
+      }
     } else if (pointerCount === 2) {
+      // 第二根手指落下：取消尚未提交的横滑，轨归位后进入捏合
+      if (gesture && gesture.mode === 'slide') {
+        setTrackTransition(false);
+        setTrackPosition(0);
+      }
+      suppressClick = true;
+
       var pts = values(pointers);
       gesture = {
         mode: 'pinch',
@@ -470,14 +722,24 @@
         startTx: tx,
         startTy: ty
       };
+      ui.root.classList.remove('is-swiping');
       ui.root.classList.add('is-dragging');
     }
 
-    try {
-      ui.image.setPointerCapture(e.pointerId);
-    } catch (err) {
-      /* 不支持指针捕获时退化为普通移动，不影响单指操作 */
+    // 捕获在按下目标上而不是 track：pointerup 会重定向到捕获元素，
+    // click 的目标仍是图片 / slide，不会被误判成「点空白」而关闭
+    var captureTarget = e.target;
+    if (captureTarget && captureTarget.setPointerCapture) {
+      try {
+        captureTarget.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* 不支持指针捕获时退化为普通移动，不影响单指操作 */
+      }
     }
+  }
+
+  function clampDrag(dx, width) {
+    return clamp(dx, -width, width);
   }
 
   function onPointerMove(e) {
@@ -506,10 +768,57 @@
     }
 
     if (gesture.mode === 'pan') {
-      tx = gesture.startTx + (e.clientX - gesture.startX);
-      ty = gesture.startTy + (e.clientY - gesture.startY);
+      var panDx = e.clientX - gesture.startX;
+      var panDy = e.clientY - gesture.startY;
+      if (Math.abs(panDx) + Math.abs(panDy) > 6) suppressClick = true;
+      tx = gesture.startTx + panDx;
+      ty = gesture.startTy + panDy;
       clampPan();
       applyTransform(true);
+      return;
+    }
+
+    if (gesture.mode === 'pending') {
+      var dx = e.clientX - gesture.startX;
+      var dy = e.clientY - gesture.startY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS_LOCK) return;
+      suppressClick = true;
+
+      if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (gallery.length < 2) {
+          gesture.mode = 'none';
+          return;
+        }
+        gesture.mode = 'slide';
+        gesture.width = trackWidth();
+        gesture.dx = dx;
+        gesture.dy = dy;
+        ui.root.classList.add('is-swiping');
+        setTrackTransition(false);
+        setTrackPosition(clampDrag(dx, gesture.width));
+      } else if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        gesture.mode = 'dismiss';
+        gesture.dx = dx;
+        gesture.dy = dy;
+      } else {
+        gesture.mode = 'none';
+      }
+      return;
+    }
+
+    if (gesture.mode === 'slide') {
+      var slideDx = e.clientX - gesture.startX;
+      gesture.dx = slideDx;
+      gesture.dy = e.clientY - gesture.startY;
+      gesture.width = gesture.width || trackWidth();
+      setTrackPosition(clampDrag(slideDx, gesture.width));
+      if (Math.abs(slideDx) > AXIS_LOCK) suppressClick = true;
+      return;
+    }
+
+    if (gesture.mode === 'dismiss') {
+      gesture.dx = e.clientX - gesture.startX;
+      gesture.dy = e.clientY - gesture.startY;
     }
   }
 
@@ -519,30 +828,54 @@
     if (pointerCount > 0) pointerCount--;
 
     if (pointerCount === 0) {
-      if (gesture && gesture.mode === 'swipe' && e.type !== 'pointercancel') {
-        var dx = e.clientX - gesture.startX;
-        var dy = e.clientY - gesture.startY;
+      var cancelled = e.type === 'pointercancel';
 
-        if (Math.abs(dx) > SWIPE_X && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          show(dx < 0 ? index + 1 : index - 1, true);
-        } else if (dy > SWIPE_DOWN && Math.abs(dy) > Math.abs(dx) * 1.2) {
-          close();
+      if (gesture) {
+        if (gesture.mode === 'slide') {
+          var width = gesture.width || trackWidth();
+          var dx = (!cancelled && typeof e.clientX === 'number')
+            ? e.clientX - gesture.startX
+            : (gesture.dx || 0);
+          var elapsed = Math.max(1, Date.now() - gesture.startTime);
+          var velocity = Math.abs(dx) / elapsed;
+          var threshold = Math.min(width * COMMIT_RATIO, COMMIT_MAX);
+          var commit = !cancelled && (Math.abs(dx) > threshold ||
+            (Math.abs(dx) > COMMIT_MIN && velocity > FLICK_VELOCITY));
+
+          if (commit && gallery.length > 1) {
+            suppressClick = true;
+            startSwitch(dx < 0 ? 1 : -1);
+          } else {
+            snapTrackBack();
+          }
+        } else if (gesture.mode === 'dismiss' && !cancelled) {
+          if (gesture.dy > SWIPE_DOWN &&
+            Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.2) {
+            close();
+          }
         }
       }
 
       gesture = null;
-      ui.root.classList.remove('is-dragging');
+      ui.root.classList.remove('is-dragging', 'is-swiping');
+
+      // 手势结束但没进入切换 / 回弹时，把动画期间排队的请求接上
+      if (!trackPhase) processPending();
     } else if (pointerCount === 1 && gesture && gesture.mode === 'pinch') {
       // 双指变单指：剩下的手指从当前状态继续拖拽，而不是回到手势起点
       var rest = values(pointers)[0];
       gesture = {
-        mode: scale > 1.001 ? 'pan' : 'swipe',
+        mode: scale > 1.001 ? 'pan' : 'pending',
         startX: rest.x,
         startY: rest.y,
+        startTime: Date.now(),
+        dx: 0,
+        dy: 0,
         startTx: tx,
         startTy: ty
       };
       ui.root.classList.toggle('is-dragging', gesture.mode === 'pan');
+      ui.root.classList.remove('is-swiping');
     }
   }
 
@@ -582,10 +915,10 @@
       close();
     } else if (e.key === 'ArrowLeft' && gallery.length > 1) {
       e.preventDefault();
-      show(index - 1, true);
+      requestSwitch(-1);
     } else if (e.key === 'ArrowRight' && gallery.length > 1) {
       e.preventDefault();
-      show(index + 1, true);
+      requestSwitch(1);
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault();
       zoomTo(scale + ZOOM_STEP, stageCenter(), false);
@@ -597,7 +930,7 @@
       rotateBy(e.shiftKey ? -90 : 90); // R 顺时针、Shift + R 逆时针
     } else if (e.key === '0') {
       e.preventDefault();
-      resetView(true);
+      if (!trackPhase) resetView(true);
     } else if (e.key === 'Tab') {
       trapFocus(e);
     }
@@ -606,6 +939,14 @@
   function onResize() {
     if (!isOpen) return;
     stageSize = null;
+
+    // 动画中改窗口尺寸：直接落到目标位置，避免按旧宽度继续补间
+    if (trackPhase === 'switch') finishSwitch();
+    else if (trackPhase === 'snap') finishSnapBack();
+
+    if (gesture && gesture.mode === 'slide') gesture.mode = 'none';
+    setTrackTransition(false);
+    setTrackPosition(0);
     resetZoom(false);
   }
 
@@ -615,48 +956,98 @@
       clearTimeout(closeTimer);
       closeTimer = null;
     }
+    if (switchTimer) {
+      clearTimeout(switchTimer);
+      switchTimer = null;
+    }
+
+    trackPhase = null;
+    switchToken++;
+    pendingDelta = 0;
+    suppressClick = false;
 
     gallery = list;
     index = startIndex;
     lastFocus = document.activeElement;
     isOpen = true;
     stageSize = null;
+    pointers = {};
+    pointerCount = 0;
+    gesture = null;
 
     ui.root.hidden = false;
     void ui.root.offsetWidth; // 让 opacity 过渡从 0 开始
     ui.root.classList.add('is-open');
     document.documentElement.classList.add('is-lightbox-open');
 
-    show(startIndex, false);
+    // 每次打开都从自然顺序的三张 slide 开始，清掉上一轮的加载与变换
+    slides = ui.slideEls.slice();
+    ui.slideEls.forEach(function (slide) {
+      slide.token++;
+      slide.src = null;
+      if (slide.timer) {
+        clearTimeout(slide.timer);
+        slide.timer = null;
+      }
+      slide.el.classList.remove('is-loading', 'is-error');
+      slide.img.style.transition = 'none';
+      slide.img.style.transform = '';
+    });
+
+    scale = 1;
+    tx = 0;
+    ty = 0;
+    rotation = 0;
+    setTrackTransition(false);
+    setTrackPosition(0);
+    assignWindow();
+
+    ui.image = slides[1].img;
+    applyTransform(true);
+    updateMeta(index);
     ui.close.focus();
   }
 
   function close() {
     if (!isOpen) return;
     isOpen = false;
-    loadToken++; // 作废还在等待的加载 / 淡入定时器
+    trackPhase = null;
+    switchToken++;
+    pendingDelta = 0;
+    suppressClick = false;
 
-    if (spinnerTimer) {
-      clearTimeout(spinnerTimer);
-      spinnerTimer = null;
+    if (switchTimer) {
+      clearTimeout(switchTimer);
+      switchTimer = null;
     }
-    if (switchAnim) {
-      switchAnim.cancel();
-      switchAnim = null;
-    }
+    // 不强行把轨道拉回原位：淡出期间保持当前画面，避免动画中关闭时跳一下；
+    // 下次 open() 会重新归零并重排三张 slide
+    setTrackTransition(false);
 
-    ui.root.classList.remove('is-open', 'is-dragging', 'is-zoomed', 'is-loading', 'is-error');
+    ui.root.classList.remove('is-open', 'is-dragging', 'is-swiping', 'is-zoomed');
     document.documentElement.classList.remove('is-lightbox-open');
 
     pointers = {};
     pointerCount = 0;
     gesture = null;
 
+    ui.slideEls.forEach(function (slide) {
+      slide.token++;
+      if (slide.timer) {
+        clearTimeout(slide.timer);
+        slide.timer = null;
+      }
+      slide.el.classList.remove('is-loading', 'is-error');
+    });
+
     closeTimer = setTimeout(function () {
       closeTimer = null;
       if (isOpen) return; // 淡出期间又重新打开了
       ui.root.hidden = true;
-      ui.image.removeAttribute('src');
+      ui.slideEls.forEach(function (slide) {
+        slide.img.removeAttribute('src');
+        slide.src = null;
+      });
     }, prefersReducedMotion() ? 0 : 200);
 
     if (lastFocus && lastFocus.focus) {
@@ -713,4 +1104,6 @@
 
   // 与其他全局脚本一致：后续接入 Swup 时可在 page:view 再次调用
   window.inalineLightboxInit = init;
+  // 导航前由 swup-init.js 关闭，避免滚动锁残留
+  window.inalineLightboxClose = close;
 })();

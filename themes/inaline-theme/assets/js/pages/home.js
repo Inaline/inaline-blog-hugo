@@ -15,6 +15,11 @@
   var START_DELAY = 1100;    // 进场延迟：等卡片落位（800ms 入场 + 140ms 延迟）后再开打
   var PUNCT_RE = /[，。！？；：、…,.!?;:]/;
 
+  // Swup 切换页面时 visit:start 调 teardown：停掉打字机与轮播的定时器链
+  var carousels = [];
+  var homeCleanups = [];
+  var visibilityBound = false;
+
   // 焦点条件只认"键盘焦点"：鼠标点击按钮同样会产生焦点（Chrome / Firefox
   // 的行为），点完再移开鼠标，焦点还留在按钮上——若把这种焦点也计入暂停 /
   // 悬停态，打字机与轮播图就永远不恢复。:focus-visible 是浏览器的"这焦点
@@ -56,6 +61,7 @@
     var paused = false;
     var hovering = false;
     var focused = false;
+    var stopped = false;
     var schedule; // 由下面赋值，打字 / 删除 / 停留全走它
 
     function updatePause() {
@@ -77,11 +83,13 @@
       job.started = Date.now();
       job.id = setTimeout(function () {
         pending = null;
+        if (stopped || !box.isConnected) return;
         job.fn();
       }, job.left);
     }
 
     schedule = function (fn, ms) {
+      if (stopped) return;
       pending = { fn: fn, left: ms, id: 0, started: 0 };
       if (!paused) startPending();
     };
@@ -148,6 +156,14 @@
     }
 
     schedule(function () { typeQuote(0); }, START_DELAY);
+
+    homeCleanups.push(function () {
+      stopped = true;
+      if (pending) {
+        clearTimeout(pending.id);
+        pending = null;
+      }
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -196,6 +212,8 @@
   // -------------------------------------------------------------------------
 
   function initCarousel() {
+    bindVisibility();
+
     var roots = document.querySelectorAll('[data-carousel]');
 
     Array.prototype.forEach.call(roots, function (root) {
@@ -260,6 +278,10 @@
         stop();
         if (!autoplay || paused || document.hidden) return;
         timer = setTimeout(function () {
+          if (!root.isConnected) {
+            stop();
+            return;
+          }
           show(index + 1);
           schedule();
         }, interval);
@@ -366,15 +388,29 @@
         keyboardFocus = false;
         updatePause();
       });
-      document.addEventListener('visibilitychange', function () {
-        if (document.hidden) {
-          stop();
-        } else {
-          schedule();
-        }
+      var carousel = { root: root, stop: stop, schedule: schedule };
+      carousels.push(carousel);
+      homeCleanups.push(function () {
+        stop();
+        var pos = carousels.indexOf(carousel);
+        if (pos !== -1) carousels.splice(pos, 1);
       });
 
       schedule();
+    });
+  }
+
+  /** 所有轮播共用一个 visibilitychange 监听，避免每次进首页都叠加一个 */
+  function bindVisibility() {
+    if (visibilityBound) return;
+    visibilityBound = true;
+
+    document.addEventListener('visibilitychange', function () {
+      Array.prototype.forEach.call(carousels, function (carousel) {
+        if (!carousel.root.isConnected) return;
+        if (document.hidden) carousel.stop();
+        else carousel.schedule();
+      });
     });
   }
 
@@ -384,8 +420,22 @@
     initCarousel();
   }
 
-  init();
+  function teardown() {
+    // 先停定时器，再执行各实例的清理（打字机 pending、轮播出栈）
+    Array.prototype.forEach.call(carousels, function (carousel) {
+      carousel.stop();
+    });
+    carousels.length = 0;
 
-  // 与 main.js 的约定一致：暴露给后续 Swup 的 page:view 生命周期复用
-  window.inalinePageInit = init;
+    Array.prototype.forEach.call(homeCleanups, function (fn) {
+      fn();
+    });
+    homeCleanups.length = 0;
+  }
+
+  // Swup 在 page:view / visit:start 统一调度（§4.3）
+  if (window.inalineRegisterPageModule) {
+    window.inalineRegisterPageModule(init, teardown);
+  }
+  init();
 })();

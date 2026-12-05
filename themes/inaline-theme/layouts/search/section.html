@@ -30,9 +30,3 @@
     {{ partial "sidebar.html" . }}
   </div>
 {{ end }}
-
-{{ define "page-scripts" }}
-  {{/* 搜索页：URL q 状态 / 300ms 防抖 / 前端分页（共用 search-core.js） */}}
-  {{ $js := resources.Get "js/pages/search.js" | minify | fingerprint }}
-  <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
-{{ end }}

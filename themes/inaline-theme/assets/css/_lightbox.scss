@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
 // 图片预览（DESIGN.md §5.4）
 //
-// 全屏遮罩 + 居中大图 + 底部工具栏。遮罩与圆形按钮使用固定深色令牌；
-// 底部工具栏玻璃按主题翻色（亮色叠白偏亮、暗色加深，见 _tokens.scss）。
+// 全屏遮罩 + 三张 slide 的横向轨道 + 底部工具栏。遮罩与圆形按钮使用固定
+// 深色令牌；底部工具栏玻璃按主题翻色（亮色叠白偏亮、暗色加深，见 _tokens.scss）。
 // ---------------------------------------------------------------------------
 
 // 打开期间锁住页面滚动；关闭后恢复
@@ -11,6 +11,9 @@ html.is-lightbox-open {
 }
 
 .lightbox {
+  // 舞台四周留白；slide 自带同值内边距，图片的可用区域与旧版一致
+  --lightbox-pad: var(--space-8);
+  --lightbox-slide-duration: 400ms;
   position: fixed;
   inset: 0;
   z-index: var(--z-lightbox);
@@ -18,6 +21,7 @@ html.is-lightbox-open {
   opacity: 0;
   transition: opacity var(--duration-base) var(--ease);
   overscroll-behavior: contain;
+  user-select: none;
 }
 
 .lightbox[hidden] {
@@ -45,13 +49,31 @@ img[data-lightbox-ignore] {
 .lightbox-stage {
   position: absolute;
   inset: 0;
+  // 横向滑动的轨道会超出舞台，必须裁掉；大图阴影仍在视口内
+  overflow: hidden;
+  touch-action: none;
+}
+
+// 三张 slide 排成一条轨道：横向拖动时整条 track 跟手位移，
+// 缩放 / 旋转只作用于当前 img，两层 transform 互不干扰
+.lightbox-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.lightbox-track.is-animating {
+  transition: transform var(--lightbox-slide-duration) var(--ease-out);
+}
+
+.lightbox-slide {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  // 四周等宽：图片的布局中心就是舞台中心，缩放锚点计算才成立。
-  // 工具栏浮在底部，不参与排版
-  padding: var(--space-8);
-  touch-action: none;
+  // 四周等宽：图片的布局中心就是舞台中心，缩放锚点计算才成立
+  padding: var(--lightbox-pad);
 }
 
 .lightbox-image {
@@ -60,14 +82,15 @@ img[data-lightbox-ignore] {
   height: auto;
   max-width: 100%;
   max-height: 100%;
-  border-radius: var(--radius-md);
+  // 大图保持直角：全屏预览以画面完整为先，避免圆角裁切边角细节
   box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
   cursor: zoom-in;
   user-select: none;
   -webkit-user-drag: none;
+  -webkit-touch-callout: none;
   transform-origin: center center;
-  // 只过渡缩放 / 旋转；切图动画走独立的 translate（JS 动画），
-  // 不改透明度——避免加载时画面忽明忽暗
+  // 只过渡缩放 / 旋转；切图位移由 .lightbox-track 承担，二者互不干扰，
+  // 也不改透明度——避免加载时画面忽明忽暗
   transition: transform var(--duration-base) var(--ease);
   will-change: transform;
 }
@@ -79,6 +102,10 @@ img[data-lightbox-ignore] {
 .lightbox.is-dragging .lightbox-image {
   cursor: grabbing;
   transition: none;
+}
+
+.lightbox.is-swiping .lightbox-image {
+  cursor: grabbing;
 }
 
 // 加载中：只有真的等超过 SPINNER_DELAY 才显示，缓存图片不会闪一下
@@ -96,7 +123,7 @@ img[data-lightbox-ignore] {
   pointer-events: none;
 }
 
-.lightbox:not(.is-loading) .lightbox-loader {
+.lightbox-slide:not(.is-loading) .lightbox-loader {
   display: none;
 }
 
@@ -259,8 +286,8 @@ img[data-lightbox-ignore] {
 // --- 窄屏 ----------------------------------------------------------------
 
 @media (max-width: 640px) {
-  .lightbox-stage {
-    padding: var(--space-4);
+  .lightbox {
+    --lightbox-pad: var(--space-4);
   }
 
   .lightbox-close {
@@ -297,7 +324,8 @@ img[data-lightbox-ignore] {
 @media (prefers-reduced-motion: reduce) {
   .lightbox,
   .lightbox-image,
-  .lightbox-button {
+  .lightbox-button,
+  .lightbox-track.is-animating {
     transition: none;
   }
 

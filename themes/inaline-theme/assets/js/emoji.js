@@ -24,6 +24,25 @@
   var TOKEN_CLOSE = '\uE001';
   var infoCache = {};
 
+  // \u8BC4\u8BBA\u533A\u4F1A\u968F Swup \u5207\u9875\u91CD\u5EFA\uFF1Adocument \u7EA7\u76D1\u542C\u53EA\u7ED1\u4E00\u6B21\uFF0C\u6307\u5411\u5F53\u524D picker\u3002
+  // \u5426\u5219\u6BCF\u8FDB\u4E00\u7BC7\u5E26\u8BC4\u8BBA\u7684\u6587\u7AE0\u5C31\u591A\u4E00\u5BF9\u6C38\u4E0D\u79FB\u9664\u7684\u76D1\u542C\u3002
+  var outsideBound = false;
+  var activeClose = null;
+
+  function bindOutsideOnce() {
+    if (outsideBound) return;
+    outsideBound = true;
+
+    var outsideEvent = global.PointerEvent ? 'pointerdown' : 'mousedown';
+    document.addEventListener(outsideEvent, function (event) {
+      if (activeClose) activeClose(event);
+    }, true);
+
+    document.addEventListener('keydown', function (event) {
+      if (activeClose) activeClose(event);
+    });
+  }
+
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (ch) {
       return {
@@ -391,19 +410,23 @@
     // 关闭面板用 pointerdown / mousedown 而不是 click：
     // click 冒泡到 document 时，选项卡可能已经重绘，target 不在 popup 里，
     // 会被误判成“点击外部”而收起。pointerdown 发生在任何 DOM 变更之前。
-    var outsideEvent = global.PointerEvent ? 'pointerdown' : 'mousedown';
-    document.addEventListener(outsideEvent, function (event) {
+    // 监听由 bindOutsideOnce() 统一挂载，这里只登记当前 picker。
+    bindOutsideOnce();
+
+    var handleGlobal = function (event) {
+      if (event.type === 'keydown') {
+        if (event.key === 'Escape' && !popup.hidden) {
+          close();
+          toggle.focus();
+        }
+        return;
+      }
+
       if (popup.hidden) return;
       if (popup.contains(event.target) || toggle.contains(event.target)) return;
       close();
-    }, true);
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !popup.hidden) {
-        close();
-        toggle.focus();
-      }
-    });
+    };
+    activeClose = handleGlobal;
 
     // 页面加载后就预取，第一次点开时通常已经就绪；失败也不影响正文
     load().catch(function () { /* 单个包的失败已在 load 内消化 */ });
@@ -412,7 +435,11 @@
       load: load,
       protect: protect,
       restore: restore,
-      toHtml: toHtml
+      toHtml: toHtml,
+      destroy: function () {
+        close();
+        if (activeClose === handleGlobal) activeClose = null;
+      }
     };
   }
 

@@ -8,213 +8,301 @@
  *  - ⌘ / Ctrl K：打开并直接聚焦输入框；Esc / 关闭按钮 / 点浮层空白收起；
  *  - 关闭 / 重新打开时清空输入并复位到居中初态。
  *
- * 索引懒加载（打开时就预取），之后与 /search/ 页共用缓存；
- * 结果卡由 search-core.js 渲染，沿用首页 .post-card。
+ * Swup 适配（§5.5）：
+ *  - 浮层本身不在 Swup 容器里，常驻页面；输入 / 关闭按钮 / 遮罩的监听只绑一次；
+ *  - Header 每次被整体替换，.search-toggle 按新元素重新绑定；
+ *  - document keydown 只绑一次，读取模块级 state；
+ *  - 导航前由 swup-init.js 调 inalineSearchClose({ restoreFocus: false })。
  */
 (function () {
   'use strict';
 
   var DEBOUNCE = 300;
 
-  function init() {
+  var state = {
+    overlay: null,
+    trigger: null,
+    input: null,
+    field: null,
+    results: null,
+    list: null,
+    status: null,
+    moreWrap: null,
+    moreLink: null,
+    moreBase: '',
+    core: null,
+    lastFocus: null,
+    timer: null,
+    searchToken: 0
+  };
+
+  var overlayBound = false;
+  var keysBound = false;
+
+  /** 把 state 指向当前 DOM；浮层常驻，但字段每次 init 都重新取一遍 */
+  function refreshRefs() {
     var overlay = document.getElementById('search-overlay');
-    var trigger = document.querySelector('.search-toggle');
-    if (!overlay || !trigger || trigger.dataset.searchBound === 'true') return;
-    trigger.dataset.searchBound = 'true';
+    if (!overlay) return false;
 
-    var input = overlay.querySelector('[data-search-input]');
-    var field = overlay.querySelector('.search-field');
-    var results = overlay.querySelector('[data-search-results]');
-    var list = overlay.querySelector('[data-search-result-list]');
-    var status = overlay.querySelector('[data-search-status]');
-    var moreWrap = overlay.querySelector('[data-search-more-wrap]');
-    var moreLink = overlay.querySelector('[data-search-more]');
-    var moreBase = moreLink ? moreLink.getAttribute('href') : '';
-    var closers = overlay.querySelectorAll('[data-search-close]');
-    var core = window.inalineSearchCore;
-    var lastFocus = null;
-    var timer = null;
-    var searchToken = 0;
+    state.overlay = overlay;
+    state.input = overlay.querySelector('[data-search-input]');
+    state.field = overlay.querySelector('.search-field');
+    state.results = overlay.querySelector('[data-search-results]');
+    state.list = overlay.querySelector('[data-search-result-list]');
+    state.status = overlay.querySelector('[data-search-status]');
+    state.moreWrap = overlay.querySelector('[data-search-more-wrap]');
+    state.moreLink = overlay.querySelector('[data-search-more]');
+    state.core = window.inalineSearchCore;
 
-    function focusable() {
-      var nodes = overlay.querySelectorAll(
-        'a[href]:not([tabindex="-1"]), button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      return Array.prototype.filter.call(nodes, function (el) {
-        return el.offsetParent !== null;
-      });
+    // 只在首次初始化时记录「查看全部」的原始地址，避免被 typing 时的 ?q= 覆盖
+    if (state.moreLink && !state.moreBase) {
+      state.moreBase = state.moreLink.getAttribute('href') || '';
     }
 
-    function updateMore(query) {
-      if (!moreLink || !moreBase) return;
-      var base = moreBase.split('?')[0];
-      moreLink.setAttribute('href', query ? base + '?q=' + encodeURIComponent(query) : moreBase);
+    return true;
+  }
+
+  function focusable() {
+    var overlay = state.overlay;
+    if (!overlay) return [];
+    var nodes = overlay.querySelectorAll(
+      'a[href]:not([tabindex="-1"]), button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    return Array.prototype.filter.call(nodes, function (el) {
+      return el.offsetParent !== null;
+    });
+  }
+
+  function updateMore(query) {
+    var moreLink = state.moreLink;
+    if (!moreLink || !state.moreBase) return;
+    var base = state.moreBase.split('?')[0];
+    moreLink.setAttribute('href', query ? base + '?q=' + encodeURIComponent(query) : state.moreBase);
+  }
+
+  function setStatus(text) {
+    var status = state.status;
+    if (!status) return;
+    status.textContent = text || '';
+    status.hidden = !text;
+  }
+
+  function hideMore() {
+    if (state.moreWrap) state.moreWrap.hidden = true;
+  }
+
+  function clearResults() {
+    if (state.list) state.list.textContent = '';
+    setStatus('');
+    hideMore();
+  }
+
+  function hideResults() {
+    state.searchToken++;
+    window.clearTimeout(state.timer);
+    if (state.results) state.results.hidden = true;
+    clearResults();
+    updateMore('');
+  }
+
+  function showResults(resultsData, query) {
+    var results = state.results;
+    var list = state.list;
+    if (!results || !list) return;
+
+    results.hidden = false;
+    list.textContent = '';
+    setStatus('');
+    hideMore();
+
+    if (!resultsData.length) {
+      setStatus('没有找到相关内容');
+      return;
     }
 
-    function setStatus(text) {
-      if (!status) return;
-      status.textContent = text || '';
-      status.hidden = !text;
+    var limit = Math.min(resultsData.length, 5);
+    for (var i = 0; i < limit; i++) {
+      list.appendChild(state.core.createCard(resultsData[i], i));
     }
+    if (state.moreWrap) state.moreWrap.hidden = false;
+    updateMore(query);
+    state.core.bindCards();
+  }
 
-    function hideMore() {
-      if (moreWrap) moreWrap.hidden = true;
-    }
+  function runSearch(query) {
+    var core = state.core;
+    var overlay = state.overlay;
+    var results = state.results;
+    var list = state.list;
+    if (!overlay || !results || !list) return;
 
-    function clearResults() {
-      if (list) list.textContent = '';
-      setStatus('');
-      hideMore();
-    }
-
-    function hideResults() {
-      searchToken++;
-      window.clearTimeout(timer);
-      if (results) results.hidden = true;
-      clearResults();
-      updateMore('');
-    }
-
-    function showResults(resultsData, query) {
-      if (!results || !list) return;
+    if (!core) {
+      setStatus('搜索组件加载失败');
       results.hidden = false;
-      list.textContent = '';
-      setStatus('');
-      hideMore();
-
-      if (!resultsData.length) {
-        setStatus('没有找到相关内容');
-        return;
-      }
-
-      var limit = Math.min(resultsData.length, 5);
-      for (var i = 0; i < limit; i++) {
-        list.appendChild(core.createCard(resultsData[i], i));
-      }
-      if (moreWrap) moreWrap.hidden = false;
-      updateMore(query);
-      core.bindCards();
+      return;
     }
 
-    function runSearch(query) {
-      if (!core) {
-        setStatus('搜索组件加载失败');
-        results.hidden = false;
-        return;
-      }
-      var token = ++searchToken;
-      results.hidden = false;
+    var token = ++state.searchToken;
+    results.hidden = false;
+    list.textContent = '';
+    hideMore();
+    setStatus('正在搜索…');
+
+    core.search(query).then(function (resultsData) {
+      if (token !== state.searchToken || overlay.hidden) return;
+      showResults(resultsData, query);
+    }).catch(function () {
+      if (token !== state.searchToken || overlay.hidden) return;
       list.textContent = '';
       hideMore();
-      setStatus('正在搜索…');
+      setStatus('搜索索引加载失败，请稍后再试');
+    });
+  }
 
-      core.search(query).then(function (resultsData) {
-        if (token !== searchToken || overlay.hidden) return;
-        showResults(resultsData, query);
-      }).catch(function () {
-        if (token !== searchToken || overlay.hidden) return;
-        list.textContent = '';
-        hideMore();
-        setStatus('搜索索引加载失败，请稍后再试');
-      });
+  function scheduleSearch() {
+    window.clearTimeout(state.timer);
+    var query = state.input ? state.input.value.trim() : '';
+    updateMore(query);
+
+    if (!query) {
+      hideResults();
+      return;
     }
 
-    function scheduleSearch() {
-      window.clearTimeout(timer);
-      var query = input ? input.value.trim() : '';
-      updateMore(query);
+    state.timer = window.setTimeout(function () {
+      runSearch(query);
+    }, DEBOUNCE);
+  }
 
-      if (!query) {
-        hideResults();
-        return;
+  function reset() {
+    state.searchToken++;
+    window.clearTimeout(state.timer);
+    var overlay = state.overlay;
+    if (!overlay) return;
+
+    overlay.classList.remove('is-active');
+    overlay.scrollTop = 0;
+    if (state.input) state.input.value = '';
+    if (state.results) state.results.hidden = true;
+    clearResults();
+    updateMore('');
+  }
+
+  function preload() {
+    if (state.core) state.core.load().catch(function () {});
+  }
+
+  function open(opts) {
+    opts = opts || {};
+    var overlay = state.overlay;
+    if (!overlay) return;
+
+    if (!overlay.hidden) {
+      if (opts.focusInput && state.input) state.input.focus({ preventScroll: true });
+      return;
+    }
+
+    state.lastFocus = document.activeElement;
+    reset();
+    overlay.hidden = false;
+    document.body.classList.add('search-open');
+    if (state.trigger && state.trigger.isConnected) {
+      state.trigger.setAttribute('aria-expanded', 'true');
+    }
+    preload();
+
+    window.requestAnimationFrame(function () {
+      if (!overlay.isConnected) return;
+      if (opts.focusInput && state.input) {
+        // ⌘ / Ctrl K：直接进入输入态（搜索框上移）
+        overlay.classList.add('is-active');
+        state.input.focus({ preventScroll: true });
+      } else {
+        // 点击入口：保持居中初态，焦点先落在浮层本身
+        overlay.focus({ preventScroll: true });
       }
+    });
+  }
 
-      timer = window.setTimeout(function () {
-        runSearch(query);
-      }, DEBOUNCE);
-    }
+  /** opts.restoreFocus === false：导航前关闭，不把焦点还给即将卸载的元素 */
+  function close(opts) {
+    opts = opts || {};
+    var overlay = state.overlay;
+    if (!overlay) return;
 
-    function reset() {
-      searchToken++;
-      window.clearTimeout(timer);
-      overlay.classList.remove('is-active');
-      overlay.scrollTop = 0;
-      if (input) input.value = '';
-      if (results) results.hidden = true;
-      clearResults();
-      updateMore('');
-    }
-
-    function preload() {
-      if (core) core.load().catch(function () {});
-    }
-
-    function open(opts) {
-      opts = opts || {};
-      if (!overlay.hidden) {
-        if (opts.focusInput && input) input.focus({ preventScroll: true });
-        return;
-      }
-
-      lastFocus = document.activeElement;
-      reset();
-      overlay.hidden = false;
-      document.body.classList.add('search-open');
-      trigger.setAttribute('aria-expanded', 'true');
-      preload();
-
-      window.requestAnimationFrame(function () {
-        if (opts.focusInput && input) {
-          // ⌘ / Ctrl K：直接进入输入态（搜索框上移）
-          overlay.classList.add('is-active');
-          input.focus({ preventScroll: true });
-        } else {
-          // 点击入口：保持居中初态，焦点先落在浮层本身
-          overlay.focus({ preventScroll: true });
-        }
-      });
-    }
-
-    function close() {
-      if (overlay.hidden) return;
-      overlay.hidden = true;
+    if (overlay.hidden) {
       document.body.classList.remove('search-open');
-      trigger.setAttribute('aria-expanded', 'false');
-      reset();
-      var target = lastFocus && document.contains(lastFocus) ? lastFocus : trigger;
-      if (target && typeof target.focus === 'function') {
+      return;
+    }
+
+    overlay.hidden = true;
+    document.body.classList.remove('search-open');
+    if (state.trigger && state.trigger.isConnected) {
+      state.trigger.setAttribute('aria-expanded', 'false');
+    }
+    reset();
+
+    if (opts.restoreFocus !== false) {
+      var target = state.lastFocus && document.contains(state.lastFocus)
+        ? state.lastFocus
+        : state.trigger;
+      if (target && target.isConnected && typeof target.focus === 'function') {
         target.focus({ preventScroll: true });
       }
     }
+  }
 
-    if (input) {
-      input.addEventListener('focus', function () {
+  /** 浮层内部是常驻节点，监听只绑一次 */
+  function bindOverlay() {
+    if (overlayBound) return;
+    var overlay = state.overlay;
+    if (!overlay) return;
+    overlayBound = true;
+
+    if (state.input) {
+      state.input.addEventListener('focus', function () {
         overlay.classList.add('is-active');
       });
-      input.addEventListener('input', scheduleSearch);
+      state.input.addEventListener('input', scheduleSearch);
     }
 
     // 点胶囊内除关闭按钮外的任何空白 / 图标都聚焦输入框
-    if (field) {
-      field.addEventListener('click', function (e) {
-        if (!input || e.target.closest('[data-search-close]')) return;
-        input.focus({ preventScroll: true });
+    if (state.field) {
+      state.field.addEventListener('click', function (e) {
+        if (!state.input || e.target.closest('[data-search-close]')) return;
+        state.input.focus({ preventScroll: true });
       });
     }
 
-    trigger.addEventListener('click', function () {
-      if (overlay.hidden) open();
-      else close();
-    });
-
-    Array.prototype.forEach.call(closers, function (btn) {
-      btn.addEventListener('click', close);
+    Array.prototype.forEach.call(overlay.querySelectorAll('[data-search-close]'), function (btn) {
+      btn.addEventListener('click', function () { close(); });
     });
 
     // 点击浮层空白（结果区 / 胶囊之外的区域）收起
     overlay.addEventListener('click', function (e) {
       if (e.target === overlay) close();
     });
+  }
+
+  /** Header 每次被 Swup 替换：新的 .search-toggle 按元素重新绑定 */
+  function bindTrigger() {
+    var trigger = document.querySelector('.search-toggle');
+    if (!trigger) return;
+    state.trigger = trigger;
+
+    if (trigger.dataset.searchBound === 'true') return;
+    trigger.dataset.searchBound = 'true';
+
+    trigger.addEventListener('click', function () {
+      if (state.overlay && state.overlay.hidden) open();
+      else close();
+    });
+  }
+
+  /** 全局快捷键与焦点锁只绑一次，读取 state 中的当前节点 */
+  function bindKeys() {
+    if (keysBound) return;
+    keysBound = true;
 
     document.addEventListener('keydown', function (e) {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -223,7 +311,8 @@
         return;
       }
 
-      if (overlay.hidden) return;
+      var overlay = state.overlay;
+      if (!overlay || overlay.hidden) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -249,6 +338,21 @@
     });
   }
 
+  function init() {
+    if (!refreshRefs()) return;
+
+    bindOverlay();
+    bindTrigger();
+    bindKeys();
+
+    // 正常导航前浮层已被关闭；这里只同步一次 aria 状态，防止 DOM 被替换后残留
+    if (state.trigger && state.trigger.isConnected && state.overlay) {
+      state.trigger.setAttribute('aria-expanded', String(!state.overlay.hidden));
+    }
+  }
+
   init();
   window.inalineSearchInit = init;
+  // 导航前由 swup-init.js 调用
+  window.inalineSearchClose = close;
 })();

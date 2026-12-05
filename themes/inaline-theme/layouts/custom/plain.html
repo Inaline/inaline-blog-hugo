@@ -21,7 +21,3 @@
   {{ partial "sidebar.html" . }}
 </article>
 {{ end }}
-
-{{ define "page-scripts" }}
-  {{ if .Params.comments }}{{ partial "comment-scripts.html" . }}{{ end }}
-{{ end }}

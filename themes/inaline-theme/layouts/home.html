@@ -18,8 +18,3 @@
     {{ partial "sidebar.html" . }}
   </div>
 {{ end }}
-
-{{ define "page-scripts" }}
-  {{ $js := resources.Get "js/pages/home.js" | minify | fingerprint }}
-  <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
-{{ end }}

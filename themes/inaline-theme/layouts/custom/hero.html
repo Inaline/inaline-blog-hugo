@@ -26,11 +26,3 @@
   </div>
 </article>
 {{ end }}
-
-{{ define "page-scripts" }}
-  {{/* 目录滚动高亮（§8.5） */}}
-  {{ $js := resources.Get "js/pages/post.js" | minify | fingerprint }}
-  <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
-
-  {{ if .Params.comments }}{{ partial "comment-scripts.html" . }}{{ end }}
-{{ end }}

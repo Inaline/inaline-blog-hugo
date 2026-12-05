@@ -11,6 +11,25 @@
 
   var THEME_KEY = 'inaline-theme';
   var PAGE_BG_KEY = 'inaline-page-bg';
+  var HEADER_DIRECTION_MIN = 8;
+
+  // Swup 会整体替换 #swup-header / #swup-mobile-menu / #swup-footer，
+  // 这些状态保存「当前 DOM 的引用」与「只绑一次的全局监听」，每次 init 刷新引用。
+  var headerState = { el: null, lastY: 0, topZone: 0 };
+  var headerScrollBound = false;
+  var revealObserver = null;
+  var pageBgObserver = null;
+  var uptimeTimer = null;
+
+  var menuState = {
+    root: null,
+    panel: null,
+    overlay: null,
+    toggle: null,
+    closeBtn: null,
+    lastFocus: null
+  };
+  var menuGlobalBound = false;
 
   /** 主题切换：写 data-theme + localStorage（初始值由 head 内联脚本决定） */
   function initThemeToggle() {
@@ -38,6 +57,12 @@
    * 因此两边不需要互相调用，各自保持幂等 init。
    */
   function initPageBgMemory() {
+    // 页面切换后旧的 .page-bg 已被移除，先停掉上一页的观察器
+    if (pageBgObserver) {
+      pageBgObserver.disconnect();
+      pageBgObserver = null;
+    }
+
     var bg = document.querySelector('.page-bg[data-page-bg="home"]');
     if (!bg || bg.dataset.bgMemoryBound === 'true') return;
     bg.dataset.bgMemoryBound = 'true';
@@ -56,10 +81,10 @@
     save(); // 初始那张；home.js 的随机重摇 / 箭头切换会再触发下面的观察
 
     if (!window.MutationObserver) return;
-    var observer = new MutationObserver(save);
+    pageBgObserver = new MutationObserver(save);
     var layers = bg.querySelectorAll('.page-bg-layer');
     Array.prototype.forEach.call(layers, function (layer) {
-      observer.observe(layer, { attributes: true, attributeFilter: ['class'] });
+      pageBgObserver.observe(layer, { attributes: true, attributeFilter: ['class'] });
     });
   }
 
@@ -118,38 +143,51 @@
     footer.classList.add('has-cover-bg');
   }
 
-  /** Header 滚动感知：滚动后加深阴影；向下滚动收起、向上滚动展开 */
+  /**
+   * Header 滚动感知：滚动后加深阴影；向下滚动收起、向上滚动展开。
+   *
+   * #swup-header 在每次 SPA 切换时被整体替换，所以 window 上的 scroll 监听
+   * 只能绑一次，事件里读取当前 header；每次 init 重新计算安全区与滚动基准。
+   */
   function initHeaderScroll() {
     var header = document.querySelector('.site-header');
-    if (!header) return;
-
-    var lastY = Math.max(0, window.scrollY);
-    var topZone = header.offsetHeight + 24; // 顶部安全区：其内恒展开
-    var DIRECTION_MIN = 8;                  // 小于此位移不判定方向，滤掉抖动
-
-    function update() {
-      var y = Math.max(0, window.scrollY); // iOS 橡皮筋回弹会产生负值
-      header.classList.toggle('is-scrolled', y > 8);
-
-      var delta = y - lastY;
-      if (Math.abs(delta) < DIRECTION_MIN) return; // 小位移先累积，不更新基准
-      lastY = y;
-
-      // 向下滚 & 已离开安全区 & 焦点不在 Header 内 → 收起；否则展开
-      var hide = delta > 0 && y > topZone && !header.contains(document.activeElement);
-      header.classList.toggle('is-hidden', hide);
+    if (!header) {
+      headerState.el = null;
+      return;
     }
 
-    if (header.dataset.scrollBound !== 'true') {
-      header.dataset.scrollBound = 'true';
-      window.addEventListener('scroll', update, { passive: true });
-      // 键盘 Tab 进入 Header 时强制展开，避免焦点元素滑出视口
-      header.addEventListener('focusin', function () {
-        header.classList.remove('is-hidden');
-      });
+    headerState.el = header;
+    headerState.lastY = Math.max(0, window.scrollY);
+    headerState.topZone = header.offsetHeight + 24; // 顶部安全区：其内恒展开
+
+    if (!headerScrollBound) {
+      headerScrollBound = true;
+      window.addEventListener('scroll', updateHeaderScroll, { passive: true });
     }
 
-    update(); // 刷新后可能已处于滚动位置
+    // 键盘 Tab 进入 Header 时强制展开，避免焦点元素滑出视口。
+    // 监听挂在新 header 上，旧节点被替换后自然回收。
+    header.addEventListener('focusin', function () {
+      header.classList.remove('is-hidden');
+    });
+
+    updateHeaderScroll(); // 刷新后 / 页面切换后可能已处于某个滚动位置
+  }
+
+  function updateHeaderScroll() {
+    var header = headerState.el;
+    if (!header || !header.isConnected) return;
+
+    var y = Math.max(0, window.scrollY); // iOS 橡皮筋回弹会产生负值
+    header.classList.toggle('is-scrolled', y > 8);
+
+    var delta = y - headerState.lastY;
+    if (Math.abs(delta) < HEADER_DIRECTION_MIN) return; // 小位移先累积，不更新基准
+    headerState.lastY = y;
+
+    // 向下滚 & 已离开安全区 & 焦点不在 Header 内 → 收起；否则展开
+    var hide = delta > 0 && y > headerState.topZone && !header.contains(document.activeElement);
+    header.classList.toggle('is-hidden', hide);
   }
 
   /**
@@ -158,9 +196,17 @@
    * 后台标签页的定时器会被浏览器节流，自增会越走越慢
    */
   function initFooterUptime() {
+    // 页脚整块会被 Swup 替换：只保留一个模块级定时器，
+    // 每次 tick 重新查询当前 DOM，避免每页叠加 interval。
+    if (!document.querySelector('[data-uptime-start]')) return;
+
+    tickFooterUptime(); // 先对齐一次：构建到现在这段时间差要补上
+    if (!uptimeTimer) uptimeTimer = setInterval(tickFooterUptime, 1000);
+  }
+
+  function tickFooterUptime() {
     var el = document.querySelector('[data-uptime-start]');
-    if (!el || el.dataset.uptimeBound === 'true') return; // 幂等：重复 init 不叠加定时器
-    el.dataset.uptimeBound = 'true';
+    if (!el) return;
 
     var start = Number(el.dataset.uptimeStart) * 1000;
     var days = el.querySelector('[data-uptime-part="days"]');
@@ -169,16 +215,11 @@
     var seconds = el.querySelector('[data-uptime-part="seconds"]');
     if (!isFinite(start) || !days || !hours || !minutes || !seconds) return;
 
-    function tick() {
-      var s = Math.max(0, Math.floor((Date.now() - start) / 1000));
-      days.textContent = Math.floor(s / 86400);
-      hours.textContent = Math.floor((s % 86400) / 3600);
-      minutes.textContent = Math.floor((s % 3600) / 60);
-      seconds.textContent = s % 60;
-    }
-
-    tick(); // 先对齐一次：构建到现在这段时间差要补上
-    setInterval(tick, 1000);
+    var s = Math.max(0, Math.floor((Date.now() - start) / 1000));
+    days.textContent = Math.floor(s / 86400);
+    hours.textContent = Math.floor((s % 86400) / 3600);
+    minutes.textContent = Math.floor((s % 3600) / 60);
+    seconds.textContent = s % 60;
   }
 
   /**
@@ -216,7 +257,10 @@
         if (e.target.closest('a, button, input, textarea, select, label')) return;
         // 刚在卡片上拖选完文字：用户是在选中 / 复制，不是要打开文章
         if (selectionInside(card)) return;
-        window.location.href = href;
+
+        // Swup 可用时走 SPA 导航；否则保持原来的整页跳转
+        if (typeof window.inalineNavigate === 'function') window.inalineNavigate(href);
+        else window.location.href = href;
       });
     });
   }
@@ -388,6 +432,12 @@
    * 都不加 .reveal，内容始终按原样显示。
    */
   function initReveal() {
+    // 上一页的观察器仍在盯已移除的节点，先停掉再为新页面重建
+    if (revealObserver) {
+      revealObserver.disconnect();
+      revealObserver = null;
+    }
+
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!('IntersectionObserver' in window)) return;
 
@@ -447,6 +497,7 @@
           order++;
         });
       }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
+      revealObserver = io;
     } catch (e) {
       // 观察器创建失败时宁可不动，也不能把内容留在 opacity: 0
       pending.forEach(function (el) { el.classList.add('is-visible'); });
@@ -463,103 +514,181 @@
    * 页面树的可展开节点。≤768px 由 Header 左侧菜单按钮触发；
    * 桌面断点（≥769px）切换时自动收起，避免遮罩与滚动锁残留。
    *
+   * Swup 每次都会整体替换 #swup-mobile-menu 与 Header，所以：
+   *  - root 内的交互用委托，按新 root 重新绑一次；
+   *  - .menu-toggle 在 Header 里，按新元素重新绑；
+   *  - document keydown 与断点监听只绑一次，读取 menuState 的当前引用。
    * 抽屉关闭时模板上的 inert 会让内部链接退出 Tab / 读屏树；
    * 打开 / 收起时这里同步维护，收起动画期间也不会留下可聚焦的隐藏链接。
    */
-  function initMobileMenu() {
-    var root = document.querySelector('[data-mobile-menu]');
-    var toggle = document.querySelector('.menu-toggle');
-    if (!root || !toggle || root.dataset.mobileMenuBound === 'true') return;
-    root.dataset.mobileMenuBound = 'true';
+  function isMenuOpen() {
+    return !!(menuState.panel && menuState.panel.classList.contains('is-open'));
+  }
 
-    var panel = root.querySelector('.mobile-menu');
-    var overlay = root.querySelector('.mobile-menu-overlay');
-    var closeBtn = panel && panel.querySelector('.mobile-menu-close');
-    if (!panel || !overlay) return;
+  function menuFocusable() {
+    var panel = menuState.panel;
+    if (!panel || !panel.isConnected) return [];
 
-    var lastFocus = null;
-    var mq = window.matchMedia('(min-width: 769px)');
+    var nodes = panel.querySelectorAll(
+      'a[href]:not([tabindex="-1"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    return Array.prototype.filter.call(nodes, function (el) {
+      // offsetParent 过滤掉隐藏的分类面板；closest('[inert]') 过滤掉收起的子菜单
+      return el.offsetParent !== null && !el.closest('[inert]');
+    });
+  }
 
-    function isOpen() {
-      return panel.classList.contains('is-open');
-    }
+  function openMenu() {
+    var panel = menuState.panel;
+    var overlay = menuState.overlay;
+    var toggle = menuState.toggle;
+    if (!panel || !overlay || !panel.isConnected || isMenuOpen()) return;
 
-    function focusable() {
-      var nodes = panel.querySelectorAll(
-        'a[href]:not([tabindex="-1"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      return Array.prototype.filter.call(nodes, function (el) {
-        // offsetParent 过滤掉隐藏的分类面板；closest('[inert]') 过滤掉收起的子菜单
-        return el.offsetParent !== null && !el.closest('[inert]');
-      });
-    }
+    menuState.lastFocus = document.activeElement;
+    panel.classList.add('is-open');
+    overlay.classList.add('is-open');
+    panel.removeAttribute('inert');
+    panel.setAttribute('aria-hidden', 'false');
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('is-menu-open');
 
-    function open() {
-      if (isOpen()) return;
-      lastFocus = document.activeElement;
-      panel.classList.add('is-open');
-      overlay.classList.add('is-open');
-      panel.removeAttribute('inert');
-      panel.setAttribute('aria-hidden', 'false');
-      toggle.setAttribute('aria-expanded', 'true');
-      document.body.classList.add('is-menu-open');
+    // 等 visibility 生效后再移焦点，避免在不可见元素上聚焦失败
+    window.requestAnimationFrame(function () {
+      var target = menuState.closeBtn || menuState.panel;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
+  }
 
-      // 等 visibility 生效后再移焦点，避免在不可见元素上聚焦失败
-      window.requestAnimationFrame(function () {
-        var target = closeBtn || panel;
-        if (target) target.focus({ preventScroll: true });
-      });
-    }
+  function closeMenu(opts) {
+    opts = opts || {};
 
-    function close(opts) {
-      opts = opts || {};
-      if (!isOpen()) return;
+    var panel = menuState.panel;
+    var overlay = menuState.overlay;
+    var toggle = menuState.toggle;
 
-      panel.classList.remove('is-open');
-      overlay.classList.remove('is-open');
-      toggle.setAttribute('aria-expanded', 'false');
+    if (!panel || !isMenuOpen()) {
       document.body.classList.remove('is-menu-open');
-
-      // 先把焦点移出去，再给面板加 inert / aria-hidden：
-      // 否则焦点会短暂留在 aria-hidden 子树里，部分读屏会直接丢掉焦点
-      if (opts.restoreFocus !== false) {
-        var target = lastFocus && document.contains(lastFocus) ? lastFocus : toggle;
-        if (target && typeof target.focus === 'function') {
-          target.focus({ preventScroll: true });
-        }
-      }
-
-      panel.setAttribute('inert', '');
-      panel.setAttribute('aria-hidden', 'true');
+      return;
     }
 
-    toggle.addEventListener('click', function () {
-      if (isOpen()) close();
-      else open();
-    });
+    panel.classList.remove('is-open');
+    if (overlay) overlay.classList.remove('is-open');
+    if (toggle && toggle.isConnected) toggle.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('is-menu-open');
 
-    Array.prototype.forEach.call(root.querySelectorAll('[data-mobile-menu-close]'), function (el) {
-      el.addEventListener('click', function () { close(); });
-    });
+    // 先把焦点移出去，再给面板加 inert / aria-hidden：
+    // 否则焦点会短暂留在 aria-hidden 子树里，部分读屏会直接丢掉焦点
+    if (opts.restoreFocus !== false) {
+      var target = menuState.lastFocus && document.contains(menuState.lastFocus)
+        ? menuState.lastFocus
+        : toggle;
+      if (target && target.isConnected && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true });
+      }
+    }
 
-    // 抽屉内是真实链接：跳转前先收起。外链新标签页也会回到菜单按钮
-    Array.prototype.forEach.call(panel.querySelectorAll('a[href]'), function (link) {
-      link.addEventListener('click', function () { close(); });
+    panel.setAttribute('inert', '');
+    panel.setAttribute('aria-hidden', 'true');
+  }
+
+  function activateMenuTab(name) {
+    var root = menuState.root;
+    if (!root || !name) return;
+
+    var tabs = root.querySelectorAll('[data-menu-tab]');
+    var panes = root.querySelectorAll('[data-menu-pane]');
+
+    Array.prototype.forEach.call(tabs, function (tab) {
+      var active = tab.getAttribute('data-menu-tab') === name;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.setAttribute('tabindex', active ? '0' : '-1');
     });
+    Array.prototype.forEach.call(panes, function (pane) {
+      var active = pane.getAttribute('data-menu-pane') === name;
+      pane.classList.toggle('is-active', active);
+      pane.hidden = !active;
+    });
+  }
+
+  function toggleMenuTree(btn) {
+    var tree = btn.closest('[data-menu-tree]');
+    if (!tree) return;
+
+    var expanded = !tree.classList.contains('is-expanded');
+    tree.classList.toggle('is-expanded', expanded);
+    btn.setAttribute('aria-expanded', String(expanded));
+
+    var body = tree.querySelector('.mobile-menu-tree-body');
+    if (body) {
+      if (expanded) body.removeAttribute('inert');
+      else body.setAttribute('inert', '');
+    }
+  }
+
+  function onMenuRootClick(e) {
+    var root = menuState.root;
+    if (!root || !root.contains(e.target)) return;
+
+    // 遮罩 / 关闭按钮 / 抽屉内链接：先收起再让浏览器（或 Swup）处理跳转
+    if (e.target.closest('[data-mobile-menu-close]')) {
+      closeMenu();
+      return;
+    }
+    if (e.target.closest('.mobile-menu a[href]')) {
+      closeMenu();
+      return;
+    }
+
+    var tab = e.target.closest('[data-menu-tab]');
+    if (tab) {
+      activateMenuTab(tab.getAttribute('data-menu-tab'));
+      return;
+    }
+
+    var treeBtn = e.target.closest('[data-menu-tree-toggle]');
+    if (treeBtn) toggleMenuTree(treeBtn);
+  }
+
+  function onMenuRootKeydown(e) {
+    var tab = e.target.closest && e.target.closest('[data-menu-tab]');
+    if (!tab) return;
+
+    // 方向键切换选项卡（ARIA tabs 的键盘约定）
+    var dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir) return;
+
+    var root = menuState.root;
+    if (!root) return;
+    var tabs = root.querySelectorAll('[data-menu-tab]');
+    var index = Array.prototype.indexOf.call(tabs, tab);
+    if (index < 0) return;
+
+    e.preventDefault();
+    var next = tabs[(index + dir + tabs.length) % tabs.length];
+    activateMenuTab(next.getAttribute('data-menu-tab'));
+    next.focus();
+  }
+
+  function bindMenuGlobals() {
+    if (menuGlobalBound) return;
+    menuGlobalBound = true;
 
     document.addEventListener('keydown', function (e) {
-      if (!isOpen()) return;
+      if (!isMenuOpen()) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        close();
+        closeMenu();
         return;
       }
 
       if (e.key !== 'Tab') return;
 
-      var items = focusable();
-      if (!items.length) return;
+      var panel = menuState.panel;
+      var items = menuFocusable();
+      if (!panel || !items.length) return;
+
       var first = items[0];
       var last = items[items.length - 1];
       var active = document.activeElement;
@@ -573,66 +702,102 @@
       }
     });
 
-    // --- 页面 / 分类选项卡 ---
-    var tabs = panel.querySelectorAll('[data-menu-tab]');
-    var panes = panel.querySelectorAll('[data-menu-pane]');
-
-    function activateTab(name) {
-      Array.prototype.forEach.call(tabs, function (tab) {
-        var active = tab.getAttribute('data-menu-tab') === name;
-        tab.classList.toggle('is-active', active);
-        tab.setAttribute('aria-selected', String(active));
-        tab.setAttribute('tabindex', active ? '0' : '-1');
-      });
-      Array.prototype.forEach.call(panes, function (pane) {
-        var active = pane.getAttribute('data-menu-pane') === name;
-        pane.classList.toggle('is-active', active);
-        pane.hidden = !active;
-      });
-    }
-
-    Array.prototype.forEach.call(tabs, function (tab, index) {
-      tab.addEventListener('click', function () {
-        activateTab(tab.getAttribute('data-menu-tab'));
-      });
-
-      // 方向键切换选项卡（ARIA tabs 的键盘约定）
-      tab.addEventListener('keydown', function (e) {
-        var dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-        if (!dir) return;
-        e.preventDefault();
-        var next = tabs[(index + dir + tabs.length) % tabs.length];
-        activateTab(next.getAttribute('data-menu-tab'));
-        next.focus();
-      });
-    });
-
-    // --- 页面树展开 / 收起 ---
-    Array.prototype.forEach.call(panel.querySelectorAll('[data-menu-tree-toggle]'), function (btn) {
-      btn.addEventListener('click', function () {
-        var tree = btn.closest('[data-menu-tree]');
-        if (!tree) return;
-
-        var expanded = !tree.classList.contains('is-expanded');
-        tree.classList.toggle('is-expanded', expanded);
-        btn.setAttribute('aria-expanded', String(expanded));
-
-        var body = tree.querySelector('.mobile-menu-tree-body');
-        if (body) {
-          if (expanded) body.removeAttribute('inert');
-          else body.setAttribute('inert', '');
-        }
-      });
-    });
-
     // 跨过桌面断点时自动收起
+    var mq = window.matchMedia('(min-width: 769px)');
     function onMQ(e) {
-      if (e.matches) close({ restoreFocus: false });
+      if (e.matches) closeMenu({ restoreFocus: false });
     }
-
     if (mq.addEventListener) mq.addEventListener('change', onMQ);
     else if (mq.addListener) mq.addListener(onMQ);
   }
+
+  function initMobileMenu() {
+    var root = document.querySelector('[data-mobile-menu]');
+    var toggle = document.querySelector('.menu-toggle');
+
+    if (!root || !toggle) {
+      menuState.root = null;
+      menuState.panel = null;
+      menuState.overlay = null;
+      menuState.toggle = null;
+      menuState.closeBtn = null;
+      document.body.classList.remove('is-menu-open');
+      return;
+    }
+
+    var panel = root.querySelector('.mobile-menu');
+    var overlay = root.querySelector('.mobile-menu-overlay');
+    if (!panel || !overlay) return;
+
+    // 每次 init 都指向新 DOM；旧节点上的监听会随节点一起回收
+    menuState.root = root;
+    menuState.panel = panel;
+    menuState.overlay = overlay;
+    menuState.closeBtn = panel.querySelector('.mobile-menu-close');
+    menuState.toggle = toggle;
+
+    bindMenuGlobals();
+
+    if (root.dataset.mobileMenuBound !== 'true') {
+      root.dataset.mobileMenuBound = 'true';
+      root.addEventListener('click', onMenuRootClick);
+      root.addEventListener('keydown', onMenuRootKeydown);
+    }
+
+    if (toggle.dataset.menuToggleBound !== 'true') {
+      toggle.dataset.menuToggleBound = 'true';
+      toggle.addEventListener('click', function () {
+        if (isMenuOpen()) closeMenu();
+        else openMenu();
+      });
+    }
+
+    // 新页面默认收起；旧页若处于打开态，visit:start 已经先 close 过
+    if (!isMenuOpen()) document.body.classList.remove('is-menu-open');
+  }
+
+  /**
+   * 页面级模块注册表（DESIGN.md §4.3）
+   *
+   * 页面模块全局加载（不再由模板的 page-scripts 注入），各自把 init / teardown
+   * 注册进来；Swup 在 page:view 调 init、visit:start 调 teardown。
+   * 单个模块抛错不会中断同一页面的其他模块。
+   */
+  var pageModules = [];
+
+  window.inalinePageModules = pageModules;
+
+  window.inalineRegisterPageModule = function (initFn, teardownFn) {
+    if (typeof initFn !== 'function') return;
+    for (var i = 0; i < pageModules.length; i++) {
+      if (pageModules[i].init === initFn) return; // 防重复注册
+    }
+    pageModules.push({
+      init: initFn,
+      teardown: typeof teardownFn === 'function' ? teardownFn : null
+    });
+  };
+
+  window.inalinePageInit = function (context) {
+    pageModules.forEach(function (module) {
+      try {
+        module.init(context);
+      } catch (error) {
+        console.error('[page-init]', error);
+      }
+    });
+  };
+
+  window.inalinePageTeardown = function () {
+    pageModules.forEach(function (module) {
+      if (!module.teardown) return;
+      try {
+        module.teardown();
+      } catch (error) {
+        console.error('[page-teardown]', error);
+      }
+    });
+  };
 
   function init() {
     initThemeToggle();
@@ -650,8 +815,10 @@
 
   init();
 
-  // 供后续 Swup 生命周期复用
+  // Swup 生命周期入口（§5.5）
   window.inalineInit = init;
   // 搜索结果是运行时插入的卡片，渲染完后单独补一次整卡点击绑定
   window.inalineBindCards = initClickableCards;
+  // 导航前由 swup-init.js 调用，收起抽屉且不把焦点还给即将卸载的元素
+  window.inalineMenuClose = function (opts) { closeMenu(opts); };
 })();

@@ -1,0 +1,114 @@
+// ---------------------------------------------------------------------------
+// Swup 页面过渡（DESIGN.md §5.5）
+//
+// Swup 在 <html> 上按顺序加 / 移除 class：
+//   out   → is-changing + is-animating + is-leaving
+//   替换  → 移除 is-leaving，加 is-rendering
+//   入场  → 移除 is-animating，随后等待动画结束
+//   结束  → 清空全部 class
+//
+// 所以「新页隐藏」必须挂在 is-animating 上：它被移除的那一刻才会触发入场过渡。
+// is-rendering 在替换后一直存在到 visit:end，不能用来控制隐藏态。
+// ---------------------------------------------------------------------------
+
+// 用长写而不是 shorthand：LibSass 压缩后 shorthand 会把相邻的 var() 之间
+// 的空格吃掉，长写不依赖 token 之间的空白。
+html.is-changing #swup-main {
+  transition-property: opacity, translate;
+  transition-duration: var(--duration-page-in);
+  transition-timing-function: var(--ease-out);
+}
+
+// 离场比入场短一档；只改时长与曲线，不重复声明隐藏态
+html.is-changing.is-leaving #swup-main {
+  transition-duration: var(--duration-page-out);
+  transition-timing-function: var(--ease);
+}
+
+// 旧页淡出下移；新页从下方 8px 淡入归位
+html.is-changing.is-animating #swup-main {
+  opacity: 0;
+  translate: 0 8px;
+}
+
+// 导航期间由 Scroll 插件显式传 behavior，这里兜住其他程序化滚动
+html.is-changing {
+  scroll-behavior: auto;
+}
+
+// Header 内层 800ms 进场只在首次整页加载播放；SPA 切换不再重播（§5.3）
+html.is-swup-nav .header-inner {
+  animation: none;
+}
+
+// 进度条由插件在 body.prepend() 注入默认样式（3px / 黑色 / z-index 9999）。
+// 用更高特异度覆盖，颜色与层级走令牌（§3.4）。
+body .swup-progress-bar {
+  height: 2px;
+  background-color: var(--color-primary);
+  z-index: var(--z-progress);
+  pointer-events: none;
+  transition-property: transform, opacity;
+  transition-duration: var(--duration-base), var(--duration-fast);
+  transition-timing-function: var(--ease-out), var(--ease);
+}
+
+// 导航进度圈：顶部进度条正下方、右上角的纯圆环（§5.5）。
+// 不参与布局，只在 Swup 访问期间由 swup-init.js 加 .is-active。
+.page-progress-spinner {
+  --spinner-size: calc(var(--space-5) - var(--space-1)); // 20px：比原 24px 小一号
+  position: fixed;
+  // 在标题栏高度内垂直居中
+  top: calc((var(--header-height) - var(--spinner-size)) / 2);
+  right: var(--space-4);
+  z-index: var(--z-progress);
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease);
+}
+
+.page-progress-spinner.is-active {
+  opacity: 1;
+  animation: page-progress-spin 0.8s linear infinite;
+}
+
+@keyframes page-progress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// 程序化焦点落在 main 上，不显示焦点框；main 本身仍可用键盘到达
+#swup-main > main:focus {
+  outline: none;
+}
+
+// §2.2：减少动态效果块放在文件末尾，显式覆盖上面所有选择器。
+// 媒体查询不提升特异度，只能靠源顺序压过组件规则。
+@media (prefers-reduced-motion: reduce) {
+  html.is-changing #swup-main,
+  html.is-changing.is-animating #swup-main {
+    transition: none;
+    opacity: 1;
+    translate: none;
+  }
+
+  body .swup-progress-bar {
+    transition: none;
+  }
+
+  .page-progress-spinner {
+    transition: none;
+  }
+
+  .page-progress-spinner.is-active {
+    animation: none;
+  }
+}
