@@ -38,6 +38,10 @@
   var TODAY_VISITOR_KEY = 'inaline-visitor-day';
   var clock = null;
 
+  // Swup 切页后 body 仍是同一个节点，不能用 body.dataset 的一次性布尔标记；
+  // 改为记录上次埋点的 pathname，A → B → A 每次都能各计一次。
+  var lastTrackedPath = null;
+
   // localStorage 在隐私模式下可能直接抛错：探测一次，后续只用这一份引用
   var storage = (function () {
     try {
@@ -113,12 +117,13 @@
   // -------------------------------------------------------------------------
 
   function track() {
-    if (body.dataset.walineTracked === 'true') return Promise.resolve();
-    body.dataset.walineTracked = 'true';
+    var currentPath = window.location.pathname;
+    if (lastTrackedPath === currentPath) return Promise.resolve();
+    lastTrackedPath = currentPath;
 
     var today = dateKey();
     var tasks = [
-      client.increment(window.location.pathname, 'time'),
+      client.increment(currentPath, 'time'),
       client.increment(SITE_PATH, 'time'),
       client.increment(todayViewPath(), 'time')
     ];

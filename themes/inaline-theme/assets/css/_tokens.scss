@@ -246,6 +246,7 @@
   // 层级
   --z-header: 100;
   --z-dropdown: 110;
+  --z-progress: 120; // Swup 顶部加载条：压住 Header / 下拉，低于全屏搜索
   --z-search: 900; // 全屏搜索：压住 Header 与下拉菜单，低于图片预览
   --z-menu-overlay: 930; // 移动端抽屉遮罩：压住搜索，低于抽屉本体
   --z-menu: 940; // 移动端抽屉：压住 Header / 搜索，低于图片预览
@@ -259,6 +260,8 @@
   --duration-slow: 600ms;
   --duration-slower: 900ms;
   --duration-reveal: 800ms; // 页面进场 / 滚动进场：比组件切换再长一档，位移更从容
+  --duration-page-out: 180ms; // Swup 旧页离场
+  --duration-page-in: 300ms;  // Swup 新页入场：略长于离场，落位更从容
 }
 
 // 用户显式选择系统字体时

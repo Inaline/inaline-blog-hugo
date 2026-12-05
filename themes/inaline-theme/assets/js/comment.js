@@ -16,77 +16,118 @@
   var USER_KEY = 'inaline-comment-user';
   var LIKES_KEY = 'inaline-comment-likes';
 
-  var section = document.querySelector('[data-post-comments]');
-  if (!section || !window.InalineWaline) return;
+  // Swup 切换页面后整个评论区会被替换：这些引用必须在每次 init() 时重新指向新 section，
+  // 不能像整页刷新时代那样在 IIFE 加载时固化（§8.8 / §5.5）。
+  var section = null;
+  var data = null;
+  var client = null;
+  var path = '';
+  var pageSize = 10;
+  var avatarPrefix = '';
+  var avatarParams = '';
+  var els = {};
+  var fields = {};
+  var state = null;
 
-  var data = section.dataset;
-  var client;
-  try {
-    client = window.InalineWaline.create({ server: data.walineServer });
-  } catch (error) {
-    console.error('[comments]', error);
-    return;
-  }
-
-  var path = data.commentPath || window.location.pathname;
-  var pageSize = parseInt(data.commentPageSize, 10) || 10;
-  var avatarPrefix = data.commentAvatarPrefix || '';
-  var avatarParams = data.commentAvatarParams || '';
+  var requestSeq = 0;   // 作废进行中的 load 请求
+  var generation = 0;   // 作废提交 / 点赞 / 表情等旧页面回调
+  var avatarTimer = null;
+  var emoji = null;
+  var timesTimer = null;
   var reducedMotion = !!(window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  var els = {
-    form: section.querySelector('[data-comment-form]'),
-    list: section.querySelector('[data-comment-list]'),
-    count: section.querySelector('[data-comment-count]'),
-    pager: section.querySelector('[data-comment-pager]'),
-    refresh: section.querySelector('[data-comment-refresh]'),
-    sorts: section.querySelectorAll('[data-comment-sort]'),
-    status: section.querySelector('[data-comment-status]'),
-    avatar: section.querySelector('[data-comment-avatar]'),
-    counter: section.querySelector('[data-comment-counter]'),
-    replyHint: section.querySelector('[data-comment-reply]'),
-    replyNick: section.querySelector('[data-comment-reply-nick]'),
-    replyCancel: section.querySelector('[data-comment-reply-cancel]'),
-    submit: section.querySelector('[data-comment-submit]'),
-    editor: section.querySelector('[data-comment-editor]'),
-    preview: section.querySelector('[data-comment-preview]'),
-    previewBody: section.querySelector('[data-comment-preview-body]'),
-    previewToggle: section.querySelector('[data-comment-preview-toggle]'),
-    emojiPicker: section.querySelector('[data-comment-emoji-picker]'),
-    emojiConfig: section.querySelector('[data-comment-emoji-config]'),
-    emojiToggle: section.querySelector('[data-comment-emoji-toggle]'),
-    emojiPopup: section.querySelector('[data-comment-emoji-popup]'),
-    emojiTabs: section.querySelector('[data-comment-emoji-tabs]'),
-    emojiPanel: section.querySelector('[data-comment-emoji-panel]'),
-    emojiStatus: section.querySelector('[data-comment-emoji-status]')
-  };
+  /** 把模块级引用指向当前 section；关键 DOM 缺失时返回 false */
+  function setup() {
+    data = section.dataset;
 
-  if (!els.form || !els.list) return;
+    try {
+      client = window.InalineWaline.create({ server: data.walineServer });
+    } catch (error) {
+      console.error('[comments]', error);
+      return false;
+    }
 
-  var fields = {
-    mail: els.form.elements.mail,
-    nick: els.form.elements.nick,
-    link: els.form.elements.link,
-    comment: els.form.elements.comment
-  };
-  if (!fields.mail || !fields.nick || !fields.link || !fields.comment) return;
+    path = data.commentPath || window.location.pathname;
+    pageSize = parseInt(data.commentPageSize, 10) || 10;
+    avatarPrefix = data.commentAvatarPrefix || '';
+    avatarParams = data.commentAvatarParams || '';
 
-  var state = {
-    page: 1,
-    sort: 'newest',
-    count: 0,
-    totalPages: 0,
-    comments: [],
-    loading: false,
-    sending: false,
-    previewing: false,
-    reply: null
-  };
+    els = {
+      form: section.querySelector('[data-comment-form]'),
+      list: section.querySelector('[data-comment-list]'),
+      count: section.querySelector('[data-comment-count]'),
+      pager: section.querySelector('[data-comment-pager]'),
+      refresh: section.querySelector('[data-comment-refresh]'),
+      sorts: section.querySelectorAll('[data-comment-sort]'),
+      status: section.querySelector('[data-comment-status]'),
+      avatar: section.querySelector('[data-comment-avatar]'),
+      counter: section.querySelector('[data-comment-counter]'),
+      replyHint: section.querySelector('[data-comment-reply]'),
+      replyNick: section.querySelector('[data-comment-reply-nick]'),
+      replyCancel: section.querySelector('[data-comment-reply-cancel]'),
+      submit: section.querySelector('[data-comment-submit]'),
+      editor: section.querySelector('[data-comment-editor]'),
+      preview: section.querySelector('[data-comment-preview]'),
+      previewBody: section.querySelector('[data-comment-preview-body]'),
+      previewToggle: section.querySelector('[data-comment-preview-toggle]'),
+      emojiPicker: section.querySelector('[data-comment-emoji-picker]'),
+      emojiConfig: section.querySelector('[data-comment-emoji-config]'),
+      emojiToggle: section.querySelector('[data-comment-emoji-toggle]'),
+      emojiPopup: section.querySelector('[data-comment-emoji-popup]'),
+      emojiTabs: section.querySelector('[data-comment-emoji-tabs]'),
+      emojiPanel: section.querySelector('[data-comment-emoji-panel]'),
+      emojiStatus: section.querySelector('[data-comment-emoji-status]')
+    };
 
-  var requestSeq = 0;
-  var avatarTimer = null;
-  var emoji = null;
+    if (!els.form || !els.list) return false;
+
+    fields = {
+      mail: els.form.elements.mail,
+      nick: els.form.elements.nick,
+      link: els.form.elements.link,
+      comment: els.form.elements.comment
+    };
+    if (!fields.mail || !fields.nick || !fields.link || !fields.comment) return false;
+
+    state = {
+      page: 1,
+      sort: 'newest',
+      count: 0,
+      totalPages: 0,
+      comments: [],
+      loading: false,
+      sending: false,
+      previewing: false,
+      reply: null
+    };
+
+    return true;
+  }
+
+  /** 离开评论页 / 换文章：停掉定时器、作废旧请求、销毁上一份表情面板 */
+  function teardown() {
+    generation++;
+    requestSeq++;
+
+    if (timesTimer) {
+      clearInterval(timesTimer);
+      timesTimer = null;
+    }
+    if (avatarTimer) {
+      clearTimeout(avatarTimer);
+      avatarTimer = null;
+    }
+    if (emoji && typeof emoji.destroy === 'function') emoji.destroy();
+    emoji = null;
+
+    section = null;
+    data = null;
+    client = null;
+    els = {};
+    fields = {};
+    state = null;
+  }
 
   // -------------------------------------------------------------------------
   // 加载与渲染
@@ -348,17 +389,20 @@
       var previousLiked = liked;
       var nextLiked = !previousLiked;
       var next = Math.max(0, previous + (nextLiked ? 1 : -1));
+      var gen = generation;
 
       button.disabled = true;
       paint(next, nextLiked);
 
       client.like(id, nextLiked).then(function (updated) {
+        if (gen !== generation) return; // 文章已切走，别回填旧按钮
         // 以服务端计数为准：LIKE_INC_MAX 大于 1 时一次可能加不止 1
         liked = nextLiked;
         saveLike(id, nextLiked);
         paint(updated && updated.like !== undefined ? updated.like : next, nextLiked);
         button.disabled = false;
       }, function (error) {
+        if (gen !== generation) return;
         console.error('[comments] 点赞失败', error);
         paint(previous, previousLiked);
         button.disabled = false;
@@ -570,16 +614,19 @@
     }
 
     // 表情包可能在预览打开后才拉完：就绪时补一次渲染
+    var gen = generation;
     emoji.load().then(function () {
-      if (state.previewing) renderPreview();
+      if (gen !== generation || !state || !state.previewing) return;
+      renderPreview();
     }, function () { /* 选择器内部已有失败提示 */ });
   }
 
   /** 提交 / 预览不必死等慢网络：最多等 1.5s，已加载的表情照常转换 */
   function emojiReady() {
-    if (!emoji) return Promise.resolve();
+    var picker = emoji;
+    if (!picker) return Promise.resolve();
     return Promise.race([
-      emoji.load(),
+      picker.load(),
       new Promise(function (resolve) { setTimeout(resolve, 1500); })
     ]);
   }
@@ -670,14 +717,19 @@
       payload.rid = reply.rid;
     }
 
+    var gen = generation;
+
     setSending(true);
     setStatus('', false);
 
     // 表情包信息可能还没拉完：最多等 1.5s，再转 :key: 和颜文字
     emojiReady().then(function () {
+      if (gen !== generation) return null;
       if (emoji) payload.comment = emoji.toHtml(content);
       return client.add(payload);
     }).then(function (comment) {
+      if (gen !== generation || !comment) return;
+
       saveUser({ nick: nick, mail: mail, link: link });
       resetEditor();
       setStatus(
@@ -698,10 +750,11 @@
         load({ focusId: comment && comment.objectId });
       }
     }, function (error) {
+      if (gen !== generation) return;
       console.error('[comments] 发送失败', error);
       setStatus(friendlySubmitError(error), true);
     }).then(function () {
-      setSending(false);
+      if (gen === generation) setSending(false);
     });
   }
 
@@ -970,6 +1023,7 @@
 
   // 评论里的相对时间在页面停留时也要继续走，每分钟重算一次
   function refreshTimes() {
+    if (!els.list || !els.list.isConnected) return;
     var times = els.list.querySelectorAll('time[datetime]');
     Array.prototype.forEach.call(times, function (time) {
       var ms = Date.parse(time.getAttribute('datetime'));
@@ -982,9 +1036,19 @@
   // -------------------------------------------------------------------------
 
   function init() {
-    // 幂等：后续接入 Swup 时在同一页再次调用不会重复绑事件
-    if (section.dataset.commentBound === 'true') return;
-    section.dataset.commentBound = 'true';
+    var next = document.querySelector('[data-post-comments]');
+
+    // 同一份 DOM 重复 init：保留现有状态，不重复绑事件
+    if (next && next.dataset.commentBound === 'true') return;
+
+    // 换文章 / 离开评论页：先停掉上一页的定时器与旧请求
+    teardown();
+
+    if (!next || !window.InalineWaline) return;
+
+    next.dataset.commentBound = 'true';
+    section = next;
+    if (!setup()) return;
 
     bindSort();
     bindRefresh();
@@ -993,11 +1057,10 @@
     prefillUser();
     updateCounter();
     load({ initial: true });
-    setInterval(refreshTimes, 60000);
+    timesTimer = setInterval(refreshTimes, 60000);
   }
 
-  init();
-
-  // 与 post.js 的约定一致：未来接入 Swup 时由页面生命周期再次调用
+  // 无评论区页面也导出 init：Swup 每次 page:view 都会调它来 teardown 旧状态
   window.inalineCommentInit = init;
+  init();
 })();

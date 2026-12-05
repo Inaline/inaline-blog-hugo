@@ -19,18 +19,28 @@
 {{ $waline := site.Params.waline }}
 {{ $walineEnabled := and $waline $waline.server (ne $waline.enable false) }}
 <body{{ if $pageBg }} class="has-hero"{{ else if $heroPage }} class="has-post-hero"{{ end }}{{ if $walineEnabled }} data-waline-server="{{ $waline.server }}"{{ end }}>
-  {{/* 整页背景（首页 / 分类 / 标签词条页）。必须是 body 的第一个子元素——它靠负
-       z-index 落到"画布之上、内容之下"，中间隔一个带 transform / filter / opacity
-       的祖先就会被困住。文章页 / 归档页不放整页背景：背景图只在页脚出现
+  {{/* 整页背景（首页 / 分类 / 标签词条页）。放 body 的第一个内容区域，
+       靠负 z-index 落到"画布之上、内容之下"；中间隔一个带 transform / filter /
+       opacity 的祖先就会被困住。文章页 / 归档页不放整页背景：背景图只在页脚出现
        （footer.html + main.js）。 */}}
-  {{ if $pageBg }}{{ partial "page-background.html" . }}{{ end }}
+  {{/* Swup 容器：wrapper 必须是普通静态 div，不能带 transform / filter / opacity /
+       isolation / contain / z-index，否则会给 .page-bg 造出层叠上下文（§7.1）。 */}}
+  <div id="swup-page-bg">{{ if $pageBg }}{{ partial "page-background.html" . }}{{ end }}</div>
   {{ partial "header.html" . }}
   {{ partial "mobile-menu.html" . }}
   {{ partial "search-overlay.html" . }}
-  <main class="main{{ if .IsHome }} main--home{{ else if $isTerm }} main--term{{ else if $archivePage }} main--archive{{ else if $isTaxonomy }} main--taxonomy{{ else if $searchPage }} main--search{{ else if $postHero }} main--post{{ end }}">
-    {{ block "main" . }}{{ end }}
-  </main>
-  {{ partial "footer.html" . }}
+  {{/* main 外包一层，Swup 替换容器时 main--* 才会跟着页面更新 */}}
+  <div id="swup-main">
+    <main class="main{{ if .IsHome }} main--home{{ else if $isTerm }} main--term{{ else if $archivePage }} main--archive{{ else if $isTaxonomy }} main--taxonomy{{ else if $searchPage }} main--search{{ else if $postHero }} main--post{{ end }}" tabindex="-1">
+      {{ block "main" . }}{{ end }}
+    </main>
+  </div>
+  <div id="swup-footer">{{ partial "footer.html" . }}</div>
+
+  {{/* Swup 导航后把新页面标题播报给读屏（§5.5） */}}
+  <p class="visually-hidden" aria-live="polite" data-swup-announcer></p>
+  {{/* 导航进度圈：进度条下方右上角，仅访问期间显示（§5.5） */}}
+  <div class="page-progress-spinner" data-swup-spinner aria-hidden="true"></div>
 
   {{/* 全局脚本：随每个页面加载 */}}
   {{ $js := resources.Get "js/main.js" | minify | fingerprint }}
@@ -56,9 +66,41 @@
     <script src="{{ $walineJS.RelPermalink }}" integrity="{{ $walineJS.Data.Integrity }}" defer></script>
     {{ $statsJS := resources.Get "js/waline-stats.js" | minify | fingerprint }}
     <script src="{{ $statsJS.RelPermalink }}" integrity="{{ $statsJS.Data.Integrity }}" defer></script>
+
+    {{/* 评论 UI 与表情（§8.8）：全局加载。Swup 切换页面时由 page:view
+         重新 init；无评论区的页面会自动 teardown 旧状态 */}}
+    {{ $emojiJS := resources.Get "js/emoji.js" | minify | fingerprint }}
+    <script src="{{ $emojiJS.RelPermalink }}" integrity="{{ $emojiJS.Data.Integrity }}" defer></script>
+    {{ $formatJS := resources.Get "js/format.js" | minify | fingerprint }}
+    <script src="{{ $formatJS.RelPermalink }}" integrity="{{ $formatJS.Data.Integrity }}" defer></script>
+    {{ $commentJS := resources.Get "js/comment.js" | minify | fingerprint }}
+    <script src="{{ $commentJS.RelPermalink }}" integrity="{{ $commentJS.Data.Integrity }}" defer></script>
   {{ end }}
 
-  {{/* 页面级脚本出口：页面模板用 {{ define "page-scripts" }} 注入自己的 JS */}}
-  {{ block "page-scripts" . }}{{ end }}
+  {{/* 页面级模块：全局加载，不再由模板的 page-scripts 注入。
+         Swup 在 page:view 时通过 window.inalinePageInit 统一重新 init（§4.3） */}}
+  {{ $homeJS := resources.Get "js/pages/home.js" | minify | fingerprint }}
+  <script src="{{ $homeJS.RelPermalink }}" integrity="{{ $homeJS.Data.Integrity }}" defer></script>
+  {{ $postJS := resources.Get "js/pages/post.js" | minify | fingerprint }}
+  <script src="{{ $postJS.RelPermalink }}" integrity="{{ $postJS.Data.Integrity }}" defer></script>
+  {{ if $walineEnabled }}
+    {{ $momentsJS := resources.Get "js/pages/moments.js" | minify | fingerprint }}
+    <script src="{{ $momentsJS.RelPermalink }}" integrity="{{ $momentsJS.Data.Integrity }}" defer></script>
+  {{ end }}
+  {{ $searchPageJS := resources.Get "js/pages/search.js" | minify | fingerprint }}
+  <script src="{{ $searchPageJS.RelPermalink }}" integrity="{{ $searchPageJS.Data.Integrity }}" defer></script>
+
+  {{/* Swup 页面过渡（§5.5）：核心与插件全部本地 vendor，沿用 Fuse 的加载方式。
+         顺序固定：核心 → 滚动 / 进度 / 预加载 → 站点初始化脚本 */}}
+  {{ $swup := resources.Get "js/vendor/swup.min.js" | fingerprint }}
+  <script src="{{ $swup.RelPermalink }}" integrity="{{ $swup.Data.Integrity }}" defer></script>
+  {{ $swupScroll := resources.Get "js/vendor/swup-scroll-plugin.min.js" | fingerprint }}
+  <script src="{{ $swupScroll.RelPermalink }}" integrity="{{ $swupScroll.Data.Integrity }}" defer></script>
+  {{ $swupProgress := resources.Get "js/vendor/swup-progress-plugin.min.js" | fingerprint }}
+  <script src="{{ $swupProgress.RelPermalink }}" integrity="{{ $swupProgress.Data.Integrity }}" defer></script>
+  {{ $swupPreload := resources.Get "js/vendor/swup-preload-plugin.min.js" | fingerprint }}
+  <script src="{{ $swupPreload.RelPermalink }}" integrity="{{ $swupPreload.Data.Integrity }}" defer></script>
+  {{ $swupInit := resources.Get "js/swup-init.js" | minify | fingerprint }}
+  <script src="{{ $swupInit.RelPermalink }}" integrity="{{ $swupInit.Data.Integrity }}" defer></script>
 </body>
 </html>

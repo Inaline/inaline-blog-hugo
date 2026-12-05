@@ -39,12 +39,3 @@
   {{ partial "sidebar.html" . }}
 </div>
 {{ end }}
-
-{{ define "page-scripts" }}
-  {{/* 评论预览（§7.14）：只拉有评论的动态，按时间倒序展示最新 5 条 */}}
-  {{ $waline := site.Params.waline }}
-  {{ if and $waline $waline.server (ne $waline.enable false) }}
-    {{ $js := resources.Get "js/pages/moments.js" | minify | fingerprint }}
-    <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
-  {{ end }}
-{{ end }}

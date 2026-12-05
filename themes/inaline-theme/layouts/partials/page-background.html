@@ -22,10 +22,13 @@
 
   ---- 两条硬约束，改动时别撞 ----
 
-  A. 必须渲染为 <body> 的第一个子元素（见 baseof.html）。
+  A. 必须放在 body 的第一个内容区域 #swup-page-bg 内（见 baseof.html）。
      它靠 z-index: -1 落在"画布底色之上、一切内容之下"，而负层级只在
-     根层叠上下文里才有这个位置；中间隔一个带 transform / filter / opacity
-     的祖先，它就被困住，或者干脆被那个祖先的背景盖掉。
+     根层叠上下文里才有这个位置；包装层必须是普通静态 div，不能带
+     transform / filter / opacity / isolation / contain / z-index，
+     中间隔一个这样的祖先，它就被困住，或者干脆被那个祖先的背景盖掉。
+     Swup 的进度条会在运行时 prepend 到 body，所以不再要求字面上的
+     first child。
 
   B. 带整页背景的页面（首页 / 分类 / 标签词条页）body 必须透明
      （_page-bg.scss 的 body.has-hero）。

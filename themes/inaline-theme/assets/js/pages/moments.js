@@ -98,10 +98,15 @@
     box.hidden = false;
   }
 
+  // Swup 切页后旧请求可能才返回：用令牌作废旧页面的回填
+  var requestToken = 0;
+
   function init() {
     var body = document.body;
     var server = body && body.getAttribute('data-waline-server');
     if (!server || !window.InalineWaline) return;
+
+    var token = ++requestToken;
 
     var boxes = document.querySelectorAll('[data-moment-comments]');
     if (!boxes.length) return;
@@ -133,6 +138,8 @@
     if (!paths.length) return;
 
     client.count(paths).then(function (counts) {
+      if (token !== requestToken) return;
+
       paths.forEach(function (path, index) {
         if (!(counts[index] > 0)) return;
 
@@ -142,7 +149,9 @@
           pageSize: FETCH_PAGE_SIZE,
           sort: 'newest'
         }).then(function (result) {
+          if (token !== requestToken) return;
           (byPath[path] || []).forEach(function (box) {
+            if (!box.isConnected) return;
             renderPreview(box, result.comments);
           });
         }, function (error) {
@@ -154,8 +163,13 @@
     });
   }
 
-  init();
+  function teardown() {
+    requestToken++;
+  }
 
-  // 与 main.js 的约定一致：暴露给后续 Swup 的 page:view 生命周期复用
-  window.inalinePageInit = init;
+  // Swup 在 page:view / visit:start 统一调度（§4.3）
+  if (window.inalineRegisterPageModule) {
+    window.inalineRegisterPageModule(init, teardown);
+  }
+  init();
 })();

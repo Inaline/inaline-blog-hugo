@@ -10,11 +10,18 @@
 
   var DEBOUNCE = 300;
 
-  function init() {
+  // Swup 切页后旧请求 / 防抖可能才落地：用令牌与监听清理作废旧页面
+  var requestToken = 0;
+  var activeCleanup = null;
+
+  function init(context) {
     var input = document.querySelector('[data-search-page-input]');
     var page = document.querySelector('[data-search-page]');
     if (!input || !page) return;
+    if (page.dataset.searchPageBound === 'true') return; // 同一 DOM 不重复绑定
+    page.dataset.searchPageBound = 'true';
 
+    var initToken = ++requestToken;
     var results = page.querySelector('[data-search-page-results]');
     var empty = page.querySelector('[data-search-page-empty]');
     var list = page.querySelector('[data-search-page-list]');
@@ -32,8 +39,10 @@
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function readQuery() {
+      // Swup 传入的 url 是目标地址；首次整页加载时回退到当前 location
+      var source = context && context.url ? context.url : window.location.href;
       try {
-        return (new URLSearchParams(window.location.search).get('q') || '').trim();
+        return (new URL(source, window.location.href).searchParams.get('q') || '').trim();
       } catch (e) {
         return '';
       }
@@ -44,7 +53,15 @@
         var url = new URL(window.location.href);
         if (q) url.searchParams.set('q', q);
         else url.searchParams.delete('q');
-        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        var next = url.pathname + url.search + url.hash;
+
+        // 保留 Swup 写入的 history.state（source / index），只更新 url，
+        // 否则后退 / 前进要么被当成外部历史，要么回到旧的 ?q=。
+        var state = window.history.state;
+        if (state && typeof state === 'object') {
+          state = Object.assign({}, state, { url: next });
+        }
+        window.history.replaceState(state, '', next);
       } catch (e) {
         /* 隐私模式 / 旧浏览器：忽略 URL 同步 */
       }
@@ -166,13 +183,13 @@
       setStatus('正在搜索…');
 
       core.search(query).then(function (data) {
-        if (token !== searchToken) return;
+        if (token !== searchToken || initToken !== requestToken || !input.isConnected) return;
         allResults = data;
         current = 1;
         writeQuery(query);
         render(false);
       }).catch(function () {
-        if (token !== searchToken) return;
+        if (token !== searchToken || initToken !== requestToken || !input.isConnected) return;
         allResults = [];
         current = 1;
         list.textContent = '';
@@ -204,6 +221,7 @@
         return;
       }
       timer = window.setTimeout(function () {
+        if (!input.isConnected) return;
         runSearch(query);
       }, DEBOUNCE);
     }
@@ -211,6 +229,12 @@
     input.addEventListener('input', onInput);
 
     if (core) core.load().catch(function () {});
+
+    activeCleanup = function () {
+      requestToken++;
+      searchToken++;
+      window.clearTimeout(timer);
+    };
 
     var initial = readQuery();
     if (initial) {
@@ -221,6 +245,18 @@
     }
   }
 
+  function teardown() {
+    requestToken++;
+    if (activeCleanup) {
+      activeCleanup();
+      activeCleanup = null;
+    }
+  }
+
+  // Swup 在 page:view / visit:start 统一调度（§4.3）
+  if (window.inalineRegisterPageModule) {
+    window.inalineRegisterPageModule(init, teardown);
+  }
   init();
   window.inalineSearchPageInit = init;
 })();

@@ -15,7 +15,7 @@
 | 主题色 | `#FA5D19` |
 | 布局基调 | 列表页两栏（文章列表 + 右侧栏）；文章页为顶部大图（标题区叠在图上）+ 两栏正文卡片；首页为整页封面背景 + 通栏 Hero；自定义页按带大图的 hero / 不带大图的 plain 两套模板渲染（§10） |
 | 响应式 | ⏳ 分阶段实现；标题栏 / 抽屉（§6.9）、首页 Hero / 轮播（§7.5 / §7.10）、文章页头图 / 正文栏（§8）、带侧栏页面下移（§7.8，文章页目录除外）已完成，其余细节待适配 |
-| 技术形态 | Hugo 静态生成（SSR），无前端框架 |
+| 技术形态 | Hugo 静态生成（SSR）+ Swup 客户端渐进增强，无前端框架、无打包器 |
 
 ---
 
@@ -29,7 +29,7 @@
 | 图标 | Font Awesome 6 Free 6.7.2 | BootCDN 全量引入；主题自绘 SVG 走 `icon.html` |
 | 字体 | 汉仪唐美人 `HYTangMeiRen55W` + JetBrains Mono 系等宽体 | 本地自托管 woff2；正文默认手写体，代码使用等宽体 |
 | 公式 | Hugo `transform.ToMath` | 构建时渲染为 MathML，无前端 JS（§9.6） |
-| SPA | Swup.js | ⏳ 后续接入，当前不引入 |
+| SPA | Swup.js | ✅ 4.10.0 + `@swup/scroll-plugin` 4.0.0 / `@swup/progress-plugin` 3.2.0 / `@swup/preload-plugin` 3.2.12；本地 UMD vendor，`defer` + SRI（§5.5） |
 
 禁止引入 Bootstrap、jQuery 等大型框架。
 
@@ -207,7 +207,7 @@ Hugo extended 内置 LibSass，环境暂无 Dart Sass：
 --header-blur: 20px;
 
 // 层级
---z-header: 100; --z-dropdown: 110; --z-search: 900;
+--z-header: 100; --z-dropdown: 110; --z-progress: 120; --z-search: 900;
 --z-menu-overlay: 930; --z-menu: 940;
 --z-lightbox: 1000;
 
@@ -219,6 +219,8 @@ Hugo extended 内置 LibSass，环境暂无 Dart Sass：
 --duration-slow: 600ms;   // 轮播淡入淡出、指示器
 --duration-slower: 900ms; // 轮播图片缩放、文字落位
 --duration-reveal: 800ms; // 页面进场 / 滚动进场
+--duration-page-out: 180ms; // Swup 旧页离场
+--duration-page-in: 300ms;  // Swup 新页入场
 ```
 
 ---
@@ -256,11 +258,17 @@ themes/inaline-theme/
 │   │   ├── _footer.scss           # 页脚（§7.9）
 │   │   ├── _search.scss           # 全屏搜索浮层 + 搜索页（§7.15）
 │   │   ├── _motion.scss           # 进入 / 滚动进场动效（§5.3）
-│   │   └── _lightbox.scss         # 图片预览（§5.4）
+│   │   ├── _lightbox.scss         # 图片预览（§5.4）
+│   │   └── _transition.scss       # Swup 页面切换 / 进度条与进度圈 / Header 重播抑制（§5.5）
 │   ├── js/
 │   │   ├── main.js                # 全局：主题、封面记忆（§7.1）、Header 滚动态、移动端抽屉菜单（§6.9）、页脚运行时长、整卡跳转、复制、代码窗口、进场动效
 │   │   ├── lightbox.js            # 全局：图片预览分组 / 缩放 / 切换（§5.4）
 │   │   ├── vendor/fuse.min.js     # Fuse.js v7.1.0（Apache-2.0），客户端搜索（§7.15）
+│   │   ├── vendor/swup.min.js     # Swup 4.10.0（MIT），SPA 页面切换（§5.5）
+│   │   ├── vendor/swup-scroll-plugin.min.js    # @swup/scroll-plugin 4.0.0（MIT），滚动复位 / 历史恢复 / 锚点（§5.5）
+│   │   ├── vendor/swup-progress-plugin.min.js  # @swup/progress-plugin 3.2.0（MIT），顶部进度条（§5.5）
+│   │   ├── vendor/swup-preload-plugin.min.js   # @swup/preload-plugin 3.2.12（MIT），悬停预取（§5.5）
+│   │   ├── swup-init.js           # Swup 实例 / 生命周期 / body / head / 搜索封面同步（§5.5）
 │   │   ├── search-core.js         # 搜索索引加载 / Fuse 查询 / 结果卡渲染（§7.15）
 │   │   ├── search.js              # 全局：搜索浮层开合 / 焦点 / ⌘ K / 结果（§7.15）
 │   │   ├── waline.js              # Waline API 封装：列表 / 发表 / 点赞 / 计数 / 近期评论 / 错误 / 头像（§8.8 / §7.11）
@@ -268,10 +276,10 @@ themes/inaline-theme/
 │   │   ├── emoji.js               # 评论区表情包：预设拉取 / 选择器 / 颜文字（§8.8）
 │   │   ├── format.js              # 评论预览的轻量 Markdown（§8.8）
 │   │   ├── comment.js             # 评论区：渲染（含点赞 / 用户标签）/ 分页 / 排序 / 表单（§8.8 / §10）
-│   │   ├── pages/home.js          # 首页：一言打字机 + 背景切换 + 轮播图（含触屏横向滑动）
-│   │   ├── pages/post.js          # 文章页 / 自定义 hero 页：目录高亮 / 折叠 / 阅读进度（§8.5 / §10）
-│   │   ├── pages/moments.js       # 动态列表：有评论的动态展示前 5 条预览（§7.14）
-│   │   └── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）
+│   │   ├── pages/home.js          # 首页：一言打字机 + 背景切换 + 轮播图（含触屏横向滑动）；全局加载、注册表驱动
+│   │   ├── pages/post.js          # 文章页 / 自定义 hero 页：目录高亮 / 折叠 / 阅读进度（§8.5 / §10）；全局加载、注册表驱动
+│   │   ├── pages/moments.js       # 动态列表：有评论的动态展示前 5 条预览（§7.14）；Waline 可用时全局加载
+│   │   └── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）；全局加载、注册表驱动
 │   ├── images/cover/              # cover1–3.jpg，Hero 背景与卡片兜底同池
 │   └── fonts/
 │       ├── HYTangMeiRen55W.woff2   # 正文手写体（全字集，preload）
@@ -321,7 +329,6 @@ themes/inaline-theme/
         ├── article-meta.html      # 文章末尾信息卡（§8.6）
         ├── post-nav.html          # 上一篇 / 下一篇（§8.7）
         ├── post-comments.html     # 评论区骨架：分割线 / 标题 / 表单 / 列表 / 分页（§8.8 / §10）
-        ├── comment-scripts.html   # 评论脚本：emoji / format / comment（文章页 / 动态详情 / 自定义页共用，§8.8 / §10）
         ├── pager.html             # 分页（§7.7）
         ├── sidebar.html           # 右侧栏容器（§7.8）
         ├── sidebar-toc.html       # 侧栏目录卡片（文章页与自定义 hero 页，§8.5 / §10）
@@ -351,18 +358,20 @@ themes/inaline-theme/
 ### 4.3 脚本组织
 
 - `main.js`：全局逻辑，随每个页面加载（主题切换、首页封面记忆与文章页 / 自定义页 / 归档页 / 分类标签索引页 / 搜索页 / 动态页页脚背景（§7.1 / §7.12 / §7.13 / §7.14 / §7.15 / §10）、分类 / 标签词条页背景还原（§7.12）、Header 滚动态、移动端抽屉菜单开合 / 选项卡 / 页面树（§6.9）、页脚运行时长、整卡跳转（点击监听）、剪贴板复制、代码窗口复制 / 折叠、页面进入 / 滚动进场动效）。
-- `lightbox.js`：全局图片预览（§5.4），点击监听用事件委托，动态内容无需重新初始化；暴露 `window.inalineLightboxInit`。
+- `lightbox.js`：全局图片预览（§5.4），点击监听用事件委托，动态内容无需重新初始化；切换层是三张 slide 的滑动窗口，横向跟手、离场复用；暴露 `window.inalineLightboxInit` 与导航前关闭用的 `window.inalineLightboxClose`。
 - `vendor/fuse.min.js`：Fuse.js v7.1.0（Apache-2.0），本地 vendor，不依赖 CDN（§7.15）。
+- `vendor/swup.min.js` / `swup-scroll-plugin.min.js` / `swup-progress-plugin.min.js` / `swup-preload-plugin.min.js`：Swup 4.10.0 与三个官方插件（均 MIT、UMD、本地 vendor、`defer` + SRI）。分别负责 SPA 切换、滚动复位 / 历史恢复 / 锚点、顶部进度条、悬停预取（§5.5）。
+- `swup-init.js`：Swup 实例与生命周期编排（§5.5）。配置五个容器、动画 selector、链接过滤与插件；在 `visit:start` 关闭浮层 / 抽屉 / 图片预览并运行页面 teardown，在 `content:replace` 同步 body 页面态 class、head 元信息与搜索浮层封面，在 `page:view` 依次调用各模块 init，在 `visit:end` 聚焦主内容并播报标题。暴露 `window.inalineSwup` 与整卡跳转用的 `window.inalineNavigate`。
 - `search-core.js`：搜索索引加载（`/index.json`，懒加载后缓存）、Fuse 查询（多词 AND 过滤、字段权重）、结果卡渲染（首页 `.post-card`）。浮层与搜索页共用，暴露 `window.inalineSearchCore`。
-- `search.js`：全局全屏搜索浮层（§7.15），负责开合 / 焦点锁 / ⌘·Ctrl K；初态只显示居中搜索框，聚焦后上移，输入变化 300ms 防抖后走 `search-core` 搜索，展示最多 5 条结果。暴露 `window.inalineSearchInit`。
+- `search.js`：全局全屏搜索浮层（§7.15），负责开合 / 焦点锁 / ⌘·Ctrl K；初态只显示居中搜索框，聚焦后上移，输入变化 300ms 防抖后走 `search-core` 搜索，展示最多 5 条结果。浮层常驻于 Swup 容器之外；浮层内部监听只绑一次，Header 触发按钮按新元素重绑。暴露 `window.inalineSearchInit` 与 `window.inalineSearchClose`。
 - `waline.js`：Waline API 薄封装（§8.8 / §7.11），只负责拼地址、解析 `{ errno, errmsg, data }`、归一错误与按邮箱生成头像地址；不碰 DOM。覆盖评论列表 / 发表、评论数（单篇 / 全站）、近期评论、阅读量计数器读写。
-- `emoji.js`：评论区表情包（§8.8），读取 `params.waline.emoji`，按需拉取 `@waline/emojis` 预设的 `info.json`，渲染选择器，并把 `:key:` / 颜文字转成安全 HTML。
+- `emoji.js`：评论区表情包（§8.8），读取 `params.waline.emoji`，按需拉取 `@waline/emojis` 预设的 `info.json`，渲染选择器，并把 `:key:` / 颜文字转成安全 HTML。`document` 级外部点击 / Esc 监听全站只绑一次，`create()` 返回 `destroy()` 供换文章时销毁旧面板。
 - `format.js`：评论预览用的轻量 Markdown（§8.8），先转义再生成 HTML，不参与存储。
-- `comment.js`：评论区 UI（§8.8 / §10），由文章页 / 动态详情页 / 自定义页模板按需引入；从 `data-post-comments` 读取配置，渲染评论树并接管分页 / 排序 / 刷新 / 表单 / 预览。
-- `waline-stats.js`：全站 Waline 数据回填（§7.11），`baseof.html` 在 Waline 可用时全局加载；负责访问 / 访客埋点、文章卡片阅读量与评论量、侧栏评论总数与近期评论、页脚统计。与 `waline.js` 一样只在 `data-waline-server` 存在时启动。
-- `js/pages/*.js`：页面级逻辑，由模板的 `page-scripts` block 按需引入（当前有 `home.js`、`post.js`、`moments.js`、`search.js`）。搜索页的 `search.js` 负责 `?q=` 回填、300ms 防抖、调用 `search-core` 渲染结果与前端每页 10 篇分页（§7.15）。
-- 每个模块写成幂等 `init()`，事件用 `dataset.bound` 防重复绑定；后续接入 Swup 时在 `page:view` 再次调用同一 `init()` 即可。
-- 全局入口暴露为 `window.inalineInit`，首页 / 文章页入口暴露为 `window.inalinePageInit`，评论区入口暴露为 `window.inalineCommentInit`，统计回填入口暴露为 `window.inalineWalineStatsInit`，搜索浮层入口暴露为 `window.inalineSearchInit`。
+- `comment.js`：评论区 UI（§8.8 / §10），Waline 可用时全局加载。`init()` 每次重新解析 `[data-post-comments]` 并重建 client / path / els / state；换页时清掉上一个 interval、销毁旧表情面板，并用 generation 令牌作废旧文章的异步回调（§5.5 / §8.8）。
+- `waline-stats.js`：全站 Waline 数据回填（§7.11），`baseof.html` 在 Waline 可用时全局加载；负责访问 / 访客埋点、文章卡片阅读量与评论量、侧栏评论总数与近期评论、页脚统计。埋点按模块级 `lastTrackedPath` 去重，SPA 每次切到新路径各计一次。
+- `js/pages/*.js`：页面级逻辑，全局加载、不再由模板的 `page-scripts` 注入（当前有 `home.js`、`post.js`、`moments.js`、`search.js`）。各模块把 `init` / `teardown` 注册进 `window.inalineRegisterPageModule`，由 `window.inalinePageInit` / `window.inalinePageTeardown` 统一调度。搜索页的 `search.js` 负责 `?q=` 回填、300ms 防抖、调用 `search-core` 渲染结果与前端每页 10 篇分页（§7.15）。
+- 每个模块写成幂等 `init()`，事件用 `dataset` 标记防重复绑定；Swup 在 `page:view` 再次调用同一组 init，即可指向新 DOM。容器元素被整节点替换时，绑定在容器上的监听按新元素重建，全局监听只绑一次并读取当前引用。
+- 入口暴露：`window.inalineInit`（全局）、`window.inalinePageInit` / `inalinePageTeardown`（页面模块注册表）、`window.inalineCommentInit`、`window.inalineWalineStatsInit`、`window.inalineSearchInit` / `inalineSearchClose`、`window.inalineMenuClose`、`window.inalineLightboxInit` / `inalineLightboxClose`、`window.inalineNavigate`。
 - 防闪烁的主题初始化脚本单独内联在 `head.html`，不进 `main.js`。
 
 ---
@@ -397,6 +406,8 @@ themes/inaline-theme/
 | Hero 一言卡片 | `.hero-quote` 同款，`--duration-reveal`，延迟 140ms；`home.js` 的打字机顺延到 1100ms 后才开打 |
 | Hero 下滚箭头 | 图标淡入 `--duration-reveal`，延迟 260ms；外层跳动动画不变 |
 
+SPA 导航后 `<html>` 带 `is-swup-nav`，`.header-inner` 不再重播 800ms 进场；只有整页加载才播放（§5.5）。
+
 **滚动进场（JS + CSS）**
 
 | 项 | 规格 |
@@ -411,7 +422,9 @@ themes/inaline-theme/
 
 ### 5.4 图片预览 ✅
 
-点击内容图片打开全屏预览，可缩放、拖动、前后切换。原生 JS 实现，单独成文件 `assets/js/lightbox.js`，不依赖第三方库；由 `baseof.html` 全局引入，暴露幂等的 `window.inalineLightboxInit`。
+点击内容图片打开全屏预览，可缩放、拖动、前后切换。原生 JS 实现，单独成文件 `assets/js/lightbox.js`，不依赖第三方库；由 `baseof.html` 全局引入，暴露幂等的 `window.inalineLightboxInit`。预览大图保持直角，不沿用正文图片的 `--radius-md`：全屏查看以画面完整为先，避免圆角裁切边角细节。
+
+切换层是三张图的滑动窗口：DOM 中只保留「上一张 / 当前 / 下一张」三张 `.lightbox-slide`，拖动时整条 `.lightbox-track` 跟手位移；提交后把离场的那张循环复用为新的远端图，不渲染整组图片，也不重建弹层。缩放 / 旋转只作用于当前 `img`，与轨道的横向位移互不干扰。
 
 **分组约定**
 
@@ -424,7 +437,7 @@ themes/inaline-theme/
 | `data-lightbox-src` | 指定大图地址；缺省取 `currentSrc` / `src` |
 | `data-lightbox-caption` | 覆盖图注；缺省取 `alt` |
 
-- 点击时现算分组：Waline 等后插入的 DOM 无需重新初始化；`init()` 幂等，后续接入 Swup 时在 `page:view` 再调用即可。
+- 点击时现算分组：Waline 等后插入的 DOM 无需重新初始化；`init()` 幂等，Swup 在 `page:view` 重复调用时不会重建弹层（§5.5）。
 - 动态页：每条动态（`.moment-item`）加 `data-lightbox-group`，卡内多图即可左右切换；头像放进 `data-lightbox-ignore` 子树（§7.14）。
 - 评论：每条评论的正文容器加 `data-lightbox-group`（本条评论的图片成组）；希望所有评论图片共用一组时，把属性加到评论列表容器上。评论里的 `.wl-emoji` 也自动忽略，点表情不会打开大图。
 - 图片被链接包着时点击仍打开预览；带 Ctrl / Cmd / Shift / Alt 的点击不接管，保留浏览器打开链接的习惯。
@@ -435,18 +448,84 @@ themes/inaline-theme/
 | 项 | 规格 |
 | --- | --- |
 | 打开 | 点击图片（可预览图片悬停显示放大镜光标）；遮罩淡入 `--duration-base`；加载超过 200ms 才显示 spinner，缓存图片不会闪一下 |
-| 切换 | 左右按钮 / 键盘 ← → / 触摸横滑；循环切换；单图时隐藏按钮与计数；切图时新图从对应方向滑入（约 450ms，只做位移、不改透明度，避免闪屏），缩放与旋转平滑归位 |
+| 切换 | 左右按钮 / 键盘 ← → / 横向拖动（鼠标 / 触摸）；循环切换；单图时隐藏按钮与计数；未放大时横向拖动让轨道跟手位移，松手超过轨道宽度 25%（上限 140px）或快速轻扫即提交，否则弹回；提交后轨道动画约 400ms（`--lightbox-slide-duration`），结束后重排三张 slide 并归零，缩放与旋转平滑归位；动画期间的按钮 / 键盘请求排队执行 |
+| 轨道 | 三张 slide 常驻 DOM，只保留相邻图片；离场 slide 循环复用，不渲染整组；每张 slide 独立加载 / spinner，相邻图在打开或切换后即开始加载 |
 | 缩放 | 工具栏 + / −（0.5 档）、滚轮、双击（1 ↔ 2 倍）、双指捏合；范围 1–4 倍，以指针位置为锚点 |
 | 旋转 | 工具栏左右旋转按钮 / 键盘 R（顺时针）与 Shift + R（逆时针）；90° 步进，每次固定朝点击方向平滑旋转（角度连续不取模，避免 270° → 0° 被补间成反向 270°）；90° / 270° 时按旋转后的外接框缩放到可容纳尺寸；切图、重置平滑回到最近的正立方向 |
 | 拖动 | 放大后按住拖动查看细节；平移边界按旋转后的外接框计算，图片不会被拖出舞台 |
 | 关闭 | 关闭按钮 / Esc / 点击空白遮罩 / 触摸下滑；关闭按钮不画焦点描边，键盘焦点用底色提亮；关闭后焦点回到打开前的元素 |
-| 未放大手势 | 横滑切换、下滑关闭 |
+| 未放大手势 | 横向拖动跟手切换、下滑关闭（松手判定）；第二根手指落下时取消未提交的横滑并进入捏合 |
 | 图注 | 显示在底部工具栏上方；纯白、无文字阴影，提高对比度；无 `alt` / 自定义文案时不渲染 |
 | 工具栏 | 计数（`aria-live`）+ 两个旋转按钮 + 缩放比例 + 三个缩放按钮；计数与缩放比例为白色，按钮平铺、不套圆形底，默认灰、悬停 / 键盘选中转白（同 Hero 卡片切换按钮）；胶囊毛玻璃底部居中 |
 | 键盘 | Esc 关闭、← → 切换、+ / − 缩放、R / Shift + R 旋转、0 重置缩放与旋转、Tab 在弹层内循环 |
-| 可访问性 | `role="dialog"` + `aria-modal="true"`；打开时焦点移到关闭按钮并锁住页面滚动；按钮均有 `aria-label` |
-| 降级 | 无 JS 时图片保持原样；`prefers-reduced-motion` 下取消滑入 / 缩放 / 旋转 / spinner 动画 |
+| 可访问性 | `role="dialog"` + `aria-modal="true"`；打开时焦点移到关闭按钮并锁住页面滚动；按钮均有 `aria-label`；非当前 slide 对辅助技术隐藏 |
+| 降级 | 无 JS 时图片保持原样；`prefers-reduced-motion` 下取消轨道 / 缩放 / 旋转 / spinner 动画，切换立即完成 |
 | 层级 / 配色 | `--z-lightbox: 1000`，压住 Header 与下拉菜单；遮罩与按钮使用固定深色令牌；工具栏玻璃按主题翻色（`--lightbox-toolbar-bg`：亮色叠白偏亮、暗色加深） |
+
+**后续**
+
+- ⏳ 缩略图指示器：多图时在工具栏上方显示可横向滚动的缩略图条，当前项高亮；点击直接跳到对应图片；单图隐藏。只为当前及邻近缩略图生成 / 懒加载，避免大图集一次性渲染。实现时需要给 `lightbox.js` 补一个按任意 index 重建三张 slide 的跳转入口（当前只支持相邻切换）；实现时间待定。
+
+### 5.5 页面切换（Swup）✅
+
+**容器与外壳**
+
+`baseof.html` 固定输出五个 Swup 容器，顺序不可变：
+
+| 容器 | 内容 | 说明 |
+| --- | --- | --- |
+| `#swup-page-bg` | 整页背景（仅首页 / 词条页） | 必须是普通静态 div，不得加 position / transform / filter / opacity / isolation / contain / z-index；Progress 插件运行时会把进度条 prepend 到 body，`.page-bg` 不再要求字面 first child |
+| `#swup-header` | `<header class="site-header">` 本身 | 容器就是 header 元素；Swup 整体替换该节点，导航 active 状态随页更新，滚动显隐由重建后的 init 重新计算 |
+| `#swup-mobile-menu` | `.mobile-menu-root` 本身 | 容器就是菜单根节点；内部 active 状态随页更新，新 `aside` 默认 `inert` 收起 |
+| `#swup-main` | 包住 `<main class="main main--*">` | 避免 `main--*` class 过期，并作为唯一动画目标 |
+| `#swup-footer` | 页脚 | 新的 `data-footer-covers` / 封面属性生效 |
+
+搜索浮层 `#search-overlay` 不参与替换：它承载输入、结果与焦点状态，常驻页面；只有 `--search-cover` 在换页时同步。
+
+Swup 的替换方式是**容器元素 clone 后 `replaceWith`**，不是只换 innerHTML。因此绑在容器元素上的监听（Header 滚动、抽屉根节点、页脚）会在每次换页后失效；这些模块在 `page:view` 按新节点重新绑定，模块级全局监听只绑一次并读取当前引用。
+
+**动画**
+
+只动 `#swup-main`；Header、抽屉、搜索浮层、页脚瞬时替换。
+
+| 阶段 | Swup class | 表现 |
+| --- | --- | --- |
+| 离场 | `html.is-changing.is-animating.is-leaving` | 旧页 `opacity → 0`、`translate: 0 8px`，`--duration-page-out` / `--ease` |
+| 替换 | 移除 `is-leaving`，加 `is-rendering` | `is-animating` 仍在，新内容保持隐藏 |
+| 入场 | 移除 `is-animating` | 新页从下方 8px 淡入归位，`--duration-page-in` / `--ease-out` |
+| 结束 | 清空全部 class | — |
+
+- 隐藏态必须挂在 `is-animating` 上：Swup 在 `animation:in:start` 时移除它，才是入场过渡的起点；挂到 `is-rendering` 会导致过渡永不触发。
+- 首次整页加载保留 Header `.header-inner` 的 800ms 进场；第一次 SPA 导航后给 `<html>` 加 `is-swup-nav`，之后不再重播（§5.3）。
+- `prefers-reduced-motion` 时 `animationSelector` 设为 `false`，并用文件末尾的媒体查询强制 `#swup-main` 可见、无过渡。
+- 页面滚动在导航期间改为 `auto`；Scroll 插件显式传入 `instant` / `smooth`，不依赖全局平滑。
+
+**生命周期**
+
+| 钩子 | 行为 |
+| --- | --- |
+| `visit:start` | 首次导航加 `is-swup-nav`；执行 `inalinePageTeardown()`；关闭搜索浮层 / 移动抽屉 / 图片预览，并兜底移除 `search-open`、`is-menu-open`、`is-lightbox-open` 三个滚动锁 |
+| `content:replace` | 默认处理器已替换容器并写入 `<title>`；随后同步 body 的 `has-hero` / `has-post-hero`、`meta[name=description]`、`meta[name=robots]`、`link[rel=canonical]`、搜索浮层 `--search-cover` |
+| `page:view` | 依次调用 `inalineInit` → `inalinePageInit` → `inalineCommentInit` → `inalineWalineStatsInit` → `inalineSearchInit`；每个模块独立 try/catch，单个失败不中断导航 |
+| `visit:end` | 焦点移到新的 `#swup-main main`（`preventScroll`），并把新标题写入 `[data-swup-announcer]`（`aria-live="polite"`） |
+
+**滚动与锚点**
+
+- `@swup/scroll-plugin` 负责前进复位与跨页 hash；后退 / 前进不强制复位，保留浏览器原生滚动恢复。`betweenPages: false` 让切换后的复位瞬时完成，页内锚点仍平滑。
+- 插件 `offset` 回调读取目标元素的 `scroll-margin-top/left`，与 fixed Header 的让位规则共用 CSS 这一处来源。
+- `linkSelector` 只接管站内绝对 / 根相对链接，`href="#..."` 留给浏览器原生平滑滚动；`/index.json`、`/index.xml`、`/sitemap.xml`、静态资源、外链、下载、新标签页由 `ignoreVisit` 排除。
+- 评论深链接 `#comment-<id>` 在评论异步渲染完成前可能找不到目标；`comment.js` 的初始加载逻辑会在渲染后补一次定位。
+
+**预加载与进度条**
+
+- `@swup/preload-plugin`：悬停 / 触摸 / 键盘聚焦时预取，最多 5 个并发；尊重 `ignoreVisit`，不会预取 RSS / 索引 / 静态资源。
+- `@swup/progress-plugin`：`delay: 150`、`transition: 200`；外观由 `_transition.scss` 覆盖为 2px 主题色条，`--z-progress: 120`（高于 Header / 下拉，低于搜索 / 抽屉 / 图片预览）。`prefers-reduced-motion` 下取消进度条过渡。
+- 右上角进度圈：body 级常驻元素 `.page-progress-spinner`（`data-swup-spinner`），20px（`space-5 − space-1`）纯圆环，无内部填充 / 阴影，`right: space-4`，用 `top: calc((header-height − size) / 2)` 在标题栏高度内垂直居中；主题色顶弧旋转 0.8s。`visit:start` 延迟 150ms 显示，`page:view` / `visit:end` / `visit:fail` / `visit:abort` 隐藏；连续导航时保持显示不闪烁。`prefers-reduced-motion` 下保留静态圆环、停止旋转。
+
+**兜底**
+
+- vendor 加载失败时 `swup-init.js` 直接退出，站内链接回退为整页导航；页面模块仍然全局加载并自启，功能不受影响。
+- 完全禁用 JavaScript 时所有链接按原生方式整页跳转，内容完整可见。
 
 ---
 
@@ -612,7 +691,7 @@ menu:
 
 **硬约束**：
 
-- `.page-bg` 必须是 `<body>` 的第一个子元素。它靠负 `z-index` 落在画布之上、内容之下，中间不能隔带 `transform` / `filter` / `opacity` 的祖先。
+- `.page-bg` 必须位于 body 的第一个内容区域 `#swup-page-bg` 内。它靠负 `z-index` 落在画布之上、内容之下；包装层必须是普通静态 div，不能带 `transform` / `filter` / `opacity` / `isolation` / `contain` / `z-index`，中间也不能隔这类祖先。Progress 进度条运行时会 `body.prepend()`，因此不再要求字面上的 first child（§5.5）。
 - 带整页背景的页面（首页 / 分类 / 标签词条页）`body.has-hero` 必须透明，否则常规流背景会把负层级图层整块盖掉。
 - 背景图 URL 由模板写进内联 `style`，不写进 SCSS：Hugo 不改写 SCSS 的 `url()`，而样式表会被指纹化。
 - `height` 取 `100lvh` 而非 `inset: 0`：避免 iOS 地址栏收放时盒子重排、`cover` 重新取景导致图片跳动。
@@ -814,18 +893,18 @@ menu:
 
 ### 7.11 Waline 数据回填 ✅
 
-首页 / 分区页 / 词条页 / 索引页与页脚里依赖评论系统的数据，统一由 `assets/js/waline-stats.js` 在浏览器端回填。`baseof.html` 在 `params.waline` 有 `server` 且未关闭时给 `<body>` 挂 `data-waline-server`，并全局加载 `waline.js` 与 `waline-stats.js`；Waline 未配置时脚本不加载，模板占位符（`—` / `--`）保持原样。文章页与自定义页评论区仍由 `comment.js` 单独接管。
+首页 / 分区页 / 词条页 / 索引页与页脚里依赖评论系统的数据，统一由 `assets/js/waline-stats.js` 在浏览器端回填。`baseof.html` 在 `params.waline` 有 `server` 且未关闭时给 `<body>` 挂 `data-waline-server`，并全局加载 `waline.js`、`waline-stats.js` 与评论 UI（`emoji.js` / `format.js` / `comment.js`）；Waline 未配置时脚本不加载，模板占位符（`—` / `--`）保持原样。评论区由 `comment.js` 在每次 `page:view` 重新接管（§8.8 / §5.5）。
 
 | 项 | 规格 |
 | --- | --- |
-| 埋点 | 每次页面载入向 Waline Counter +1：当前路径（供文章卡片显示阅读量）、站点累计访问、今日访问；访客数另算 |
+| 埋点 | 每次进入新路径（整页载入或 SPA 导航）向 Waline Counter +1：当前路径（供文章卡片显示阅读量）、站点累计访问、今日访问；访客数另算 |
 | 访客去重 | localStorage 无 `inaline-visitor` 且可写时，累计访客 +1；`inaline-visitor-day` 不是当天时，今日访客 +1。只能近似唯一访客：清缓存 / 换浏览器会重复计；存储不可用时只统计访问量，不写访客数 |
 | 存储路径 | `__site__` 累计访问、`__site__/visitors` 累计访客、`__site__/<YYYY-MM-DD>` 今日访问、`__site__/<YYYY-MM-DD>/visitors` 今日访客；计数类型统一 `time`（Waline 的 SQLite 模型只持久化 `time` / `reactionN`，自定义类型不会落库） |
 | 卡片统计 | 按 `[data-post-card]` 的 `data-post-path` 收集同页路径，`type=count` 批量取评论数、`/api/article` 批量取阅读量，回填 `[data-post-stat]`；同页只发一次请求。动态列表的动态卡同样走这套标记（§7.14） |
 | 侧栏 | `[data-sidebar-stat="comments"]` 取全站已通过评论总数；`[data-sidebar-comments]` 请求 `type=recent`，渲染头像 / 昵称 / 相对时间 / 两行正文，链接到文章 `#comment-<顶层评论 id>` 锚点 |
 | 页脚 | 一次批量读四个站点计数器，回填 `data-footer-stat`；数字按 `zh-CN` 分组 |
 | 失败降级 | 请求失败只输出 `console.warn`，占位符保持不动；无 JS 时不做静态降级 |
-| 幂等 | 与其它脚本一致用 init + `dataset` 标记防重复；`window.inalineWalineStatsInit` 供未来 Swup 复用；同一页面只在首次 init 时埋点 |
+| 幂等 | 与其它脚本一致用 init + `dataset` 标记防重复；`window.inalineWalineStatsInit` 在 Swup `page:view` 复用；埋点按模块级 `lastTrackedPath` 去重，同一路径只计一次，A → B → A 各计一次 |
 
 ### 7.12 分类 / 标签词条页与索引页 ✅
 
@@ -906,8 +985,9 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 结果 | 浮层取最多 5 条（`search-core.js` 渲染 `.post-card`，首页同款封面 / 元信息 / 标题 / 摘要）；文章与动态统一用卡片，meta 标出「文章 / 动态」和分类；Fuse `matches` 用于标题 / 摘要高亮。底部「查看全部文章」→ `/search/?q=…`；加载中 / 无结果 / 索引失败都有状态提示 |
 | 搜索页 | `/search/`：`content/search/_index.md` + `layouts/search/section.html`；归档式大图里只留标题 + 大搜索框（无统计 / 标签）。**默认只显示空态提示**，输入 / 带 `?q=` 进入后展开结果；结果区沿用站点两栏骨架：左侧结果卡列表，右侧 `partials/sidebar.html` 通用侧栏 |
 | 分页 | 搜索结果前端分页，每页 10 篇；翻页复用站点 `.pager` / `.pager-link` / `.pager-link.is-current` / `.pager-link--step` 视觉，页内切换并滚回结果顶部，URL 只保留 `?q=` |
-| URL | 浮层 `data-search-more` 链接随输入写成 `/search/?q=<关键词>`；搜索页 `pages/search.js` 读取 `?q=` 回填输入框并展开结果，输入 / 清空时用 `history.replaceState` 同步 `?q=`；分页不写 URL |
+| URL | 浮层 `data-search-more` 链接随输入写成 `/search/?q=<关键词>`；搜索页 `pages/search.js` 读取 `?q=` 回填输入框并展开结果，输入 / 清空时用 `history.replaceState(window.history.state, …)` 同步 `?q=` 并保留 Swup 的历史状态；分页不写 URL |
 | 页面状态 | `body.has-post-hero`（Header 顶部透明）+ `.main--search`（`padding-top: 0`）；`footer.html` 对搜索页输出 `data-footer-covers`；搜索页复用同一浮层 |
+| SPA 适配 | 浮层常驻于 Swup 容器之外：导航前 `swup-init.js` 调 `window.inalineSearchClose({ restoreFocus: false })` 关闭并清除 `body.search-open`；Header 触发按钮每次按新元素重绑；`--search-cover` 在 `content:replace` 从入站文档同步（§5.5） |
 | 令牌 | 新增 `--search-veil`（§3.2）与 `--z-search`（§3.4）；其余复用现有字体 / 色板 / 圆角 / 阴影 / 动效 |
 | 后续 | ⏳ 中文相关度 / 同义词 / 分词可继续调；内容量变大时再评估 Pagefind 或预构建倒排索引 |
 
@@ -972,7 +1052,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 落点 | `.markdown` 的 h1–h6 统一 `scroll-margin-top: calc(--header-height + --space-4)`，跳转后标题不被 fixed Header 盖住 |
 | 高亮算法 | 自上而下找最后一个 `top <= Header 高度 + 24px` 的标题；滚到页面底部时强制点亮最后一项；滚动用 `requestAnimationFrame` 节流 |
 | 阅读进度 | 视口中线走过的 `.post-content .markdown` 高度占比，四舍五入为整数百分比；与滚动高亮共用同一 rAF 节流 |
-| 脚本入口 | `assets/js/pages/post.js`，由 `layouts/posts/page.html` 的 `page-scripts` block 引入；幂等 `init()`，暴露 `window.inalinePageInit` |
+| 脚本入口 | `assets/js/pages/post.js`，全局加载并注册进 `window.inalinePageModules`；`page:view` 时重建 ToC 状态与 scroll / resize 监听，`visit:start` 时 teardown（§4.3 / §5.5） |
 | 降级 | 无 JS 时目录仍可点击跳转、子列表默认全部展开，只是没有高亮、进度与自动折叠；`prefers-reduced-motion` 下取消折叠 / 颜色 / 目录内滚动的过渡 |
 
 ### 8.6 文章末尾信息卡 ✅
@@ -1013,7 +1093,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 
 ### 8.8 评论区 ✅（Waline）
 
-上一篇 / 下一篇之后的评论区，仍在 `.post-content` 卡片内，用一条 Markdown 雪花分割线（§9.4，与正文 `hr` 共用 `md-divider` mixin）与上方内容分开。动态详情页复用同一套评论区，放在动态卡下方的独立白卡里，并隐藏这条分割线（§7.14）；自定义页在 front matter 写 `comments: true` 时，也在正文卡末尾复用同一套评论区（§10）。模板只输出结构骨架、`data-*` 配置与表情包 JSON；页面模板通过 `comment-scripts.html` 统一加载 `emoji.js` / `format.js` / `comment.js`。`comment.js` 按 `data-post-comments` 请求 Waline，渲染评论树并接管分页 / 排序 / 刷新 / 发布表单；表情由 `emoji.js` 管理，发布前的 Markdown 预览由 `format.js` 渲染，HTTP 细节集中在 `waline.js`（`window.InalineWaline`）。
+上一篇 / 下一篇之后的评论区，仍在 `.post-content` 卡片内，用一条 Markdown 雪花分割线（§9.4，与正文 `hr` 共用 `md-divider` mixin）与上方内容分开。动态详情页复用同一套评论区，放在动态卡下方的独立白卡里，并隐藏这条分割线（§7.14）；自定义页在 front matter 写 `comments: true` 时，也在正文卡末尾复用同一套评论区（§10）。模板只输出结构骨架、`data-*` 配置与表情包 JSON；Waline 可用时 `baseof.html` 全局加载 `emoji.js` / `format.js` / `comment.js`。`comment.js` 每次 `init()` 重新解析当前 `[data-post-comments]`，请求 Waline、渲染评论树并接管分页 / 排序 / 刷新 / 发布表单；换页时清掉旧 interval、销毁旧表情面板，并用 generation 令牌作废旧文章的异步回调。表情由 `emoji.js` 管理（document 级监听全站只绑一次），发布前的 Markdown 预览由 `format.js` 渲染，HTTP 细节集中在 `waline.js`（`window.InalineWaline`）。
 
 **配置与文件**
 
@@ -1021,7 +1101,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 - `waline.js`：`create({ server })` 返回 `list()` / `add()` / `like()`。`list()` 把 `sort: 'newest' | 'oldest'` 映射到 Waline 的 `insertedAt_desc` / `insertedAt_asc`，统一返回 `{ comments, page, pageSize, totalPages, count }`；`add()` 透传评论字段；`like(id, on)` 向 `/api/comment/<id>` 发送 `{ like: true | false }`（无需登录），返回更新后的评论，`like` 为服务端最新计数；`avatarUrl(mail, prefix, nick, params)` 复刻服务端头像规则：纯数字昵称或 `<数字>@qq.com` 取 QQ 头像，其余走 `avatar_prefix + MD5(trim + lowercase mail) + avatar_params`。
 - `emoji.js`：读取 `params.waline.emoji`。图片包支持 `preset`（`@waline/emojis@1.4.0/<name>` 简写或完整目录 URL，运行时读取 `<preset>/info.json`）与 `folder + items` 自定义包；文本包用 `type: "text"` + `items`。对外暴露 `load()` / `toHtml()` / `protect()` / `restore()`；某个图片包加载失败只跳过该包，颜文字仍可用。
 - `format.js`：预览用轻量 Markdown。先转义再生成 HTML，支持段落 / 换行、标题、引用、有序 / 无序列表、分隔线、围栏代码、行内代码、粗体、斜体、删除线、链接与图片；链接只放行 http(s) / 相对路径 / mailto / 锚点。预览是近似效果，最终以服务端渲染为准。
-- `comment.js`：幂等 `init()`，暴露 `window.inalineCommentInit`；从 section 的 `data-waline-server` / `data-comment-path` / `data-comment-page-size` / `data-comment-avatar-prefix` / `data-comment-avatar-params` 与 `[data-comment-emoji-config]` 读配置。发布成功后把昵称 / 邮箱 / 网址写进 `localStorage` 的 `inaline-comment-user`，下次自动回填；点赞状态按「服务地址#评论 id」写进 `localStorage` 的 `inaline-comment-likes`。
+- `comment.js`：幂等 `init()`，暴露 `window.inalineCommentInit`；每次 `init()` 重新解析当前 `[data-post-comments]`，从 section 的 `data-waline-server` / `data-comment-path` / `data-comment-page-size` / `data-comment-avatar-prefix` / `data-comment-avatar-params` 与 `[data-comment-emoji-config]` 读配置，并清掉上一篇文章的 interval / 表情面板 / 异步回调（generation 令牌）。发布成功后把昵称 / 邮箱 / 网址写进 `localStorage` 的 `inaline-comment-user`，下次自动回填；点赞状态按「服务地址#评论 id」写进 `localStorage` 的 `inaline-comment-likes`。
 - 无 JS 时列表停在「评论加载中…」并显示 `<noscript>` 提示：评论依赖服务端数据，不做静态降级。
 
 | 项 | 规格 |
@@ -1057,7 +1137,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 空 / 加载 / 失败 | 首次加载显示「评论加载中…」；无评论显示「还没有评论，来抢沙发吧。」；请求失败显示「评论加载失败，点击右上角刷新重试。」，保留刷新按钮 |
 | 正文 | `.post-comment-content` 带 `data-lightbox-group`，评论内图片按条成组预览（§5.4）；补了粗体（30% 主题色荧光条）、斜体、删除线、标题（压到正文级）、有序 / 无序列表、引用、行内代码、代码块、分隔线、表格的基础样式；`.wl-emoji` 按 1.5em 缩放并与文字基线对齐，`.wl-kaomoji` 整枚不折行；长链接 / 长英文串任意位置折行 |
 | 可访问性 | `section` + `aria-labelledby`、`nav` + `aria-label`、表单 `aria-label`；头像纯装饰 `aria-hidden`；三个字段用 `label` 包裹输入框，左侧标签即可访问名称（不再重复 `aria-label`）；回复按钮带 `aria-label="回复 {昵称}"`；排序按钮用 `aria-pressed` 标记当前项；刷新按钮用 `aria-label`；列表区用 `aria-busy` 标记请求中；提交反馈用 `role="status"`；表情按钮用 `aria-haspopup="dialog"` / `aria-expanded` / `aria-controls` 指向面板，面板 `role="dialog"` 并接收焦点，选项卡用 `aria-pressed`，颜文字项带 `aria-label`；预览按钮用 `aria-pressed` 标记当前态；点赞按钮用 `aria-pressed` 标记是否已点赞，`aria-label` 带计数 |
-| 锚点 | 评论区 `#comments` 与单条评论 `#comment-<id>` 均设 `scroll-margin-top`，落点让开 fixed Header；从侧栏近期评论等外部链接带 `#comment-<id>` 进入时，`comment.js` 在首次渲染后补一次定位（评论是异步插入的，浏览器不会自己滚） |
+| 锚点 | 评论区 `#comments` 与单条评论 `#comment-<id>` 均设 `scroll-margin-top`，落点让开 fixed Header；从侧栏近期评论等外部链接带 `#comment-<id>` 进入时（整页加载或 Swup 跨页导航），`comment.js` 在首次渲染后补一次定位（评论是异步插入的，浏览器不会自己滚） |
 | 动效降级 | 评论 / 表单 / 排序 / 刷新按钮、表情选项卡 / 表情项、字段外框、输入框、分页与分割线雪花在 `prefers-reduced-motion` 下取消过渡 / 位移；刷新中的旋转图标也停住 |
 
 ### 8.9 待补充 ⏳
@@ -1175,7 +1255,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 侧栏 | 文章侧栏：博主卡 +（目录 + 最新文章）吸顶组 | 通用侧栏：博主卡 + 最新文章 + 近期评论 + 分类 + 标签 |
 | 信息卡 | `article-meta.html` | 无 |
 | 上一篇 / 下一篇 | 不渲染（自定义页不属于 posts，没有相邻页） | 不渲染 |
-| 评论区 | `comments: true` 时渲染 `post-comments.html` 并加载评论脚本 | 同左 |
+| 评论区 | `comments: true` 时渲染 `post-comments.html`；评论脚本 Waline 可用时全局加载，由 `page:view` 按当前 section 接管 | 同左 |
 | 页面状态 | `body.has-post-hero` + `.main--post`；页脚封面背景 | 普通 Header / main；页脚封面背景 |
 | 页脚 | 同文章页，`main.js` 写 `--footer-cover` | 同左 |
 
@@ -1260,4 +1340,5 @@ comments: true     # 可选；仅 true 渲染评论区
 | 适用范围 | 路径结构与主站一致的镜像站（例如 `cf.inaline.net`）；若镜像部署在子路径，需同步调整 canonical 拼接 |
 | 多语言 | 真实翻译站点应使用自指 canonical + `hreflang` 互链，而不是 `noindex`；当前实现针对同内容镜像 |
 | 构建期 vs 请求期 | 搜索引擎读取构建产物；URL 查询参数或前端 JS 注入的 meta 不会被可靠识别，因此使用构建期环境变量 |
+| SPA 导航 | Swup 在 `content:replace` 同步 `<title>`、`meta[name=description]`、`meta[name=robots]` 与 `link[rel=canonical]`，与整页加载的结果保持一致（§5.5） |
 | 配置示例 | `SEO_MIRROR_OF=https://inaline.net hugo --minify --baseURL https://cf.inaline.net/` |

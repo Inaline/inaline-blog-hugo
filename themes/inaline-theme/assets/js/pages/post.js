@@ -6,6 +6,9 @@
   var reducedMotion = window.matchMedia &&
                       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // 上一页的 scroll / resize 监听：切换文章时先摘掉，避免旧闭包继续计算已移除的标题
+  var tocCleanup = null;
+
   // -------------------------------------------------------------------------
   // 侧栏目录
   //
@@ -17,7 +20,17 @@
   // -------------------------------------------------------------------------
   function initToc() {
     var card = document.querySelector('.sidebar-toc');
-    if (!card || card.dataset.tocBound === 'true') return;
+
+    // 同一份目录重复 init：保留现有监听，不重复绑定
+    if (card && card.dataset.tocBound === 'true') return;
+
+    // 换页 / 新文章：先清掉上一页的监听
+    if (tocCleanup) {
+      tocCleanup();
+      tocCleanup = null;
+    }
+
+    if (!card) return;
 
     var nav = card.querySelector('.article-toc');
     var links = card.querySelectorAll('.toc-link[href^="#"]');
@@ -203,17 +216,29 @@
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
-    window.addEventListener('load', update);
 
-    update(); // 带 #hash 打开 / 刷新后可能已经在文中
+    tocCleanup = function () {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+
+    update(); // 带 #hash 打开 / Swup 切换后可能已经在文中
   }
 
   function init() {
     initToc();
   }
 
-  init();
+  function teardown() {
+    if (tocCleanup) {
+      tocCleanup();
+      tocCleanup = null;
+    }
+  }
 
-  // 与 main.js 的约定一致：暴露给后续 Swup 的 page:view 生命周期复用
-  window.inalinePageInit = init;
+  // Swup 在 page:view / visit:start 统一调度（§4.3）
+  if (window.inalineRegisterPageModule) {
+    window.inalineRegisterPageModule(init, teardown);
+  }
+  init();
 })();
