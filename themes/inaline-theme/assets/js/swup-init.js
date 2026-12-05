@@ -150,6 +150,10 @@
     syncHeadNode(doc, 'meta[name="description"]');
     syncHeadNode(doc, 'meta[name="robots"]');
     syncHeadNode(doc, 'link[rel="canonical"]');
+    syncHeadNodes(doc, 'meta[property^="og:"]');
+    syncHeadNodes(doc, 'meta[property^="article:"]');
+    syncHeadNodes(doc, 'meta[name^="twitter:"]');
+    syncJsonLd(doc);
   }
 
   function syncHeadNode(doc, selector) {
@@ -172,6 +176,35 @@
     Array.prototype.forEach.call(next.attributes, function (attr) {
       current.setAttribute(attr.name, attr.value);
     });
+  }
+
+  /** 同步一组同类 <meta>（og / article / twitter）：先清空当前页的，再按入站文档重建 */
+  function syncHeadNodes(doc, selector) {
+    Array.prototype.forEach.call(document.head.querySelectorAll(selector), function (node) {
+      node.remove();
+    });
+    Array.prototype.forEach.call(doc.head.querySelectorAll(selector), function (node) {
+      document.head.appendChild(node.cloneNode(true));
+    });
+  }
+
+  /** JSON-LD 整块替换文本；节点缺失时按入站文档补建或移除 */
+  function syncJsonLd(doc) {
+    var next = doc.querySelector('script#inaline-jsonld');
+    var current = document.querySelector('script#inaline-jsonld');
+
+    if (!next) {
+      if (current) current.remove();
+      return;
+    }
+
+    if (!current) {
+      current = document.createElement('script');
+      current.id = 'inaline-jsonld';
+      current.type = 'application/ld+json';
+      document.head.appendChild(current);
+    }
+    current.textContent = next.textContent;
   }
 
   /** 搜索浮层常驻，封面却属于当前页：只同步 --search-cover */
