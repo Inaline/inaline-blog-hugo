@@ -581,7 +581,7 @@ menu:
 | 滚动锁 | `body.is-menu-open { overflow: hidden; }`；抽屉头（博主信息 + 选项卡）固定，只有列表区滚动，`overscroll-behavior: contain` |
 | 内容 | 博主信息（复用 `sidebar-profile.html`，在抽屉里去掉卡片底色 / 阴影 / 圆角，只留底部分隔线）+「页面 / 分类」选项卡；标签、最新文章、近期评论暂不进入抽屉，留给后续移动端两栏合一方案 |
 | 页面 tab | `menu.main` 递归；有子项的节点为可展开按钮，选中分支默认展开；当前项 `.is-active` + `aria-current="page"`，父级同步高亮 |
-| 分类 tab | `site.Taxonomies.categories.ByCount` 全量渲染（抽屉可滚动）；当前词条页，或文章 front matter 的 `categories` 命中词条时选中 |
+| 分类 tab | `site.Taxonomies.categories.ByCount` 全量渲染（抽屉可滚动）；行首图标取词条 `_index.md` 的 `icon`（缺省 `fa-regular fa-folder`），分类列表作为一级列表（`mobile-menu-list--level-1`）与页面 tab 同宽；当前词条页，或文章 front matter 的 `categories` 命中词条时选中 |
 | 选项卡 | `role=tablist / tab / tabpanel`，`aria-selected` 与 `tabindex` 同步；左右方向键切换；切换只切 `hidden`，焦点留在 tab 上 |
 | 折叠 | 子菜单用 `grid-template-rows: 0fr → 1fr` 展开 / 收起；收起时加 `inert`，展开时撤销，隐藏链接不进入 Tab 与读屏树 |
 | 焦点 | 打开后焦点落在关闭按钮；Tab / Shift+Tab 在抽屉内循环；`inert` + `aria-hidden` 随开合同步 |
@@ -761,9 +761,9 @@ menu:
 - 配置 `params.sidebar.categories`：`enable`、`title`（默认"分类"）、`count`（默认 8）。
 - 数据取 `site.Taxonomies.categories`，按文章数降序取前 `count` 项；没有分类时整卡不渲染。
 - 标题行：`fa-regular fa-folder-open` 图标 + 文案，规格同最新文章卡。
-- 列表每条为整行链接：分类名（`0.875rem`，超长省略）靠左，文章数（`0.75rem`，`--color-text-muted`，等宽数字）靠右。
+- 列表每条为整行链接：行首图标（取词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder`；`0.8125rem`，1rem 宽）→ 分类名（`0.875rem`，`flex: 1`，超长省略）→ 文章数（`0.75rem`，`--color-text-muted`，等宽数字）靠右。
 - 行内边距 `--space-1 --space-2`、圆角 `--radius-sm`；列表左右各外扩 `--space-2`，悬停的 `--color-bg` 浅底能贴到卡片内边距边缘，文字仍与标题对齐。
-- 悬停：行底铺 `--color-bg`，分类名转主题色；`reduced-motion` 下取消过渡。
+- 悬停：行底铺 `--color-bg`，分类名与行首图标转主题色；`reduced-motion` 下取消过渡。
 
 **标签卡**：
 

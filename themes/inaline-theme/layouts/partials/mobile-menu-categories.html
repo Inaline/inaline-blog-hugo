@@ -2,14 +2,17 @@
 
        数据取 site.Taxonomies.categories，按文章数降序展示全部分类；
        桌面侧栏分类卡只取前 N 个，这里是抽屉里的完整入口（抽屉自身可滚动）。
+       行首图标取词条 _index.md 的 icon，未配置时用文件夹兜底；
+       分类列表作为一级列表，不套子级缩进，卡片行与页面 tab 同宽。
        当前词条页或文章所属分类加选中态。 */ -}}
 {{- $page := . -}}
 {{- $terms := slice -}}
 {{- with site.Taxonomies.categories }}{{ $terms = .ByCount }}{{ end -}}
 {{- if $terms }}
-  <ul class="mobile-menu-list mobile-menu-category-list">
+  <ul class="mobile-menu-list mobile-menu-list--level-1 mobile-menu-category-list">
     {{- range $terms -}}
       {{- $termPage := .Page -}}
+      {{- $icon := $termPage.Params.icon | default "fa-regular fa-folder" -}}
       {{- $current := eq $page.RelPermalink $termPage.RelPermalink -}}
       {{- $active := $current -}}
       {{- if and (not $active) $page.IsPage -}}
@@ -19,6 +22,7 @@
       {{- end -}}
       <li class="mobile-menu-item">
         <a class="mobile-menu-link mobile-menu-category-link{{ if $active }} is-active{{ end }}" href="{{ $termPage.RelPermalink }}"{{ if $current }} aria-current="page"{{ end }}>
+          <i class="{{ $icon }} mobile-menu-icon" aria-hidden="true"></i>
           <span class="mobile-menu-label">{{ $termPage.LinkTitle }}</span>
           <span class="mobile-menu-count">{{ .Count }}</span>
         </a>
