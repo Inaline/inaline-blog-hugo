@@ -31,6 +31,9 @@ locale: "zh-cn"
 # 中文/日文/韩文按字计词：开着它，"字数"统计与阅读时长才准确
 hasCJKLanguage: true
 
+# 生成 /robots.txt（主题模板：允许抓取、屏蔽 /search/、声明 sitemap）
+enableRobotsTXT: true
+
 # 列表页每页文章数
 pagination:
   pagerSize: 10

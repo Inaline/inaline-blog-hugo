@@ -280,6 +280,7 @@ themes/inaline-theme/
     ├── baseof.html
     ├── home.html / page.html / section.html / taxonomy.html / term.html  # taxonomy：分类 / 标签索引页；term：词条页（§7.12）
     ├── index.json                 # 首页 JSON 输出：搜索索引 /index.json（§7.15）
+    ├── robots.txt                 # robots.txt 输出：屏蔽 /search/、声明 sitemap（§11）
     ├── _markup/render-codeblock.html  # 代码块 macOS 窗口外壳（§9.4）
     ├── _markup/render-blockquote.html # 引用块开引号（§9.4）
     ├── _markup/render-table.html      # 表格外层滚动容器（§9.4）
@@ -294,7 +295,8 @@ themes/inaline-theme/
     ├── shortcodes/
     │   └── friend-links.html      # 友链站点卡片网格（§10）
     └── partials/
-        ├── head.html              # meta、主题内联脚本、字体、CSS
+        ├── head.html              # meta、Open Graph / Twitter、主题内联脚本、字体、CSS
+        ├── json-ld.html           # JSON-LD 结构化数据（§11）
         ├── header.html            # Header 外壳
         ├── mobile-menu.html       # 移动端抽屉菜单：博主信息 + 页面 / 分类选项卡（§6.9）
         ├── mobile-menu-nav.html   # 抽屉页面树递归渲染（§6.9）
@@ -1250,6 +1252,12 @@ comments: true     # 可选；仅 true 渲染评论区
 ## 11. SEO 与镜像站点 ✅
 
 站点图标（favicon）由 `params.favicon` 配置：网络地址（http / https / 协议相对）原样引用，本地图片写 assets 路径并在构建时指纹化（换图后 URL 自动更新，绕过浏览器对 favicon 的强缓存）。留空 / 删除则不输出 `<link rel="icon">`；资源找不到时构建告警，同样不输出。示例站点使用 `assets/images/favicon.png`（网络头像转存为本地 PNG）。
+
+**Open Graph / Twitter Card**：每页输出 `og:type`、`og:title`、`og:description`、`og:url`、`og:site_name`、`og:locale` 与 `twitter:card` / `twitter:title` / `twitter:description`；posts / moments 的页面额外输出 `article:published_time` / `article:modified_time` / `article:tag`，`og:type` 为 `article`。`og:image` 取页面封面，缺省回退封面池第一张，统一转成绝对 URL，并同步输出 `og:image:alt` / `twitter:image`。
+
+**JSON-LD**：首页输出 `WebSite`（含指向 `/search/?q=` 的 `SearchAction`）与 `Person`；posts / moments 的页面输出 `BlogPosting`（headline、description、image、datePublished、dateModified、author、publisher、articleSection、keywords）；section / taxonomy / term 输出 `CollectionPage`，搜索页 `SearchResultsPage`，其余页面 `WebPage`。脚本固定 `id="inaline-jsonld"`。
+
+**robots.txt**：`enableRobotsTXT: true` 配合 `layouts/robots.txt`，主站输出 `Allow: /`、`Disallow: /search/` 与 `Sitemap` 声明；镜像构建省略 Sitemap 行。`/search/` 同时在 `content/search/_index.md` 设置 `sitemap.disable: true`，避免 sitemap 提交被 robots 拦截。
 
 站点默认保持可索引；只有在“镜像构建”时，`head.html` 才输出镜像声明。
 

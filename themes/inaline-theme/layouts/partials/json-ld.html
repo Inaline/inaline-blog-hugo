@@ -1,0 +1,87 @@
+{{/*
+  结构化数据（DESIGN.md §11）
+
+  参数：page        —— 当前页面
+        title       —— 标题（与 <title> / og:title 同源）
+        description —— 页面描述（已截断）
+        url         —— 当前页绝对 URL（镜像构建时指向主站 canonical）
+        image       —— 分享图绝对 URL，可为空
+        siteURL     —— 站点根地址（镜像构建时指向主站）
+        lang        —— 语言代码
+
+  类型分派：首页 WebSite + Person；posts / moments 的页面 BlogPosting；
+  section / taxonomy / term 等列表页 CollectionPage（搜索页 SearchResultsPage）；
+  其余 WebPage。输出单个 #inaline-jsonld 脚本，Swup 导航时整块同步。
+*/}}
+{{- $page := .page -}}
+{{- $title := .title -}}
+{{- $description := .description -}}
+{{- $url := .url -}}
+{{- $image := .image -}}
+{{- $siteURL := .siteURL -}}
+{{- $lang := .lang -}}
+
+{{- $siteRef := dict "@type" "WebSite" "@id" (printf "%s#website" $siteURL) "name" site.Title "url" $siteURL -}}
+{{- $person := dict "@type" "Person" "@id" (printf "%s#author" $siteURL) "name" site.Params.author "url" $siteURL -}}
+{{- $avatar := partial "author-avatar.html" $page -}}
+{{- if $avatar -}}
+  {{- if not (or (hasPrefix $avatar "http://") (hasPrefix $avatar "https://") (hasPrefix $avatar "//")) -}}
+    {{- $avatar = absURL $avatar -}}
+  {{- end -}}
+  {{- $person = merge $person (dict "image" $avatar) -}}
+{{- end -}}
+
+{{- $isArticle := and $page.IsPage (in (slice "posts" "moments") $page.Section) -}}
+{{- $data := slice -}}
+{{- if $page.IsHome -}}
+  {{- $website := dict
+        "@context" "https://schema.org"
+        "@type" "WebSite"
+        "@id" (printf "%s#website" $siteURL)
+        "name" site.Title
+        "url" $siteURL
+        "inLanguage" $lang
+        "publisher" $person
+        "potentialAction" (dict
+          "@type" "SearchAction"
+          "target" (dict "@type" "EntryPoint" "urlTemplate" (printf "%ssearch/?q={search_term_string}" $siteURL))
+          "query-input" "required name=search_term_string") -}}
+  {{- with $description }}{{ $website = merge $website (dict "description" .) }}{{ end -}}
+  {{- $data = slice $website (merge $person (dict "@context" "https://schema.org")) -}}
+{{- else if $isArticle -}}
+  {{- $article := dict
+        "@context" "https://schema.org"
+        "@type" "BlogPosting"
+        "@id" (printf "%s#article" $url)
+        "url" $url
+        "headline" $title
+        "name" $title
+        "mainEntityOfPage" (dict "@type" "WebPage" "@id" $url)
+        "isPartOf" $siteRef
+        "inLanguage" $lang
+        "author" $person
+        "publisher" $person -}}
+  {{- with $description }}{{ $article = merge $article (dict "description" .) }}{{ end -}}
+  {{- with $image }}{{ $article = merge $article (dict "image" (slice .)) }}{{ end -}}
+  {{- if not $page.Date.IsZero }}{{ $article = merge $article (dict "datePublished" ($page.Date.Format "2006-01-02T15:04:05-07:00")) }}{{ end -}}
+  {{- if not $page.Lastmod.IsZero }}{{ $article = merge $article (dict "dateModified" ($page.Lastmod.Format "2006-01-02T15:04:05-07:00")) }}{{ end -}}
+  {{- with $page.Params.categories }}{{ $article = merge $article (dict "articleSection" (delimit . ", ")) }}{{ end -}}
+  {{- with $page.Params.tags }}{{ $article = merge $article (dict "keywords" (delimit . ", ")) }}{{ end -}}
+  {{- $data = slice $article -}}
+{{- else -}}
+  {{- $type := "WebPage" -}}
+  {{- if in (slice "section" "taxonomy" "term") $page.Kind -}}{{ $type = "CollectionPage" }}{{ end -}}
+  {{- if eq $page.Section "search" -}}{{ $type = "SearchResultsPage" }}{{ end -}}
+  {{- $webpage := dict
+        "@context" "https://schema.org"
+        "@type" $type
+        "@id" (printf "%s#webpage" $url)
+        "url" $url
+        "name" $title
+        "inLanguage" $lang
+        "isPartOf" $siteRef -}}
+  {{- with $description }}{{ $webpage = merge $webpage (dict "description" .) }}{{ end -}}
+  {{- with $image }}{{ $webpage = merge $webpage (dict "image" (slice .)) }}{{ end -}}
+  {{- $data = slice $webpage -}}
+{{- end -}}
+<script type="application/ld+json" id="inaline-jsonld">{{ $data | jsonify | safeJS }}</script>

@@ -25,6 +25,10 @@ outputs:
     - JSON
     - RSS
 
+# 生成 /robots.txt（模板：themes/inaline-theme/layouts/robots.txt）：
+# 允许抓取、屏蔽搜索结果页，并在主站声明 sitemap；镜像构建省略 sitemap
+enableRobotsTXT: true
+
 # 镜像站 SEO 开关（DESIGN.md §11）：Hugo 默认只允许模板读取 HUGO_ / CI 前缀的
 # 环境变量；这里显式放行构建期使用的 SEO_MIRROR_OF。
 security:
