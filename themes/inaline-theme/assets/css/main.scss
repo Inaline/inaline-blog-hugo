@@ -1,34 +1,35 @@
 // ---------------------------------------------------------------------------
 // inaline-theme 样式入口
 //
-// 由 Hugo 资产管道编译为单个 main.min.<hash>.css（见 DESIGN.md §4.2）。
-// 使用 @import 而非 @use：Hugo extended 内置的是 LibSass，不支持模块系统。
+// 由 Hugo 资产管道（dartsass）编译为单个 main.min.<hash>.css（见 DESIGN.md §4.2）。
+// 使用 @use 模块系统；各文件只输出 CSS，跨文件 mixin 由使用方显式 @use。
 //
 // 新增模块时在此追加，保持「多个源文件 → 单个产物」。
 // ---------------------------------------------------------------------------
 
-@import 'tokens';
-@import 'fonts';
-@import 'chroma';
-@import 'base';
-@import 'page-bg';
-@import 'header';
-@import 'mobile-menu';
-@import 'hero';
-@import 'post';
-@import 'markdown';
-@import 'term';
-@import 'archive';
-@import 'moments';
-@import 'article';
-@import 'custom';
-@import 'links';
-@import 'comments';
-@import 'carousel';
-@import 'sidebar';
-@import 'footer';
-@import 'search';
-@import '404';
-@import 'motion';
-@import 'lightbox';
-@import 'transition';
+@use 'tokens';
+@use 'fonts';
+@use 'chroma';
+@use 'base';
+@use 'page-bg';
+@use 'header';
+@use 'mobile-menu';
+@use 'hero';
+@use 'post';
+@use 'markdown';
+@use 'term';
+@use 'archive';
+@use 'moments';
+@use 'article';
+@use 'custom';
+@use 'links';
+@use 'comments';
+@use 'carousel';
+@use 'sidebar';
+@use 'footer';
+@use 'search';
+// 命名空间不能以数字开头，显式取别名
+@use '404' as page404;
+@use 'motion';
+@use 'lightbox';
+@use 'transition';

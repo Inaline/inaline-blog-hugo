@@ -22,10 +22,11 @@ The blog is deployed to three nodes. All of them serve the same content, so you 
 
 | Dependency | Version |
 | --- | --- |
-| [Hugo](https://gohugo.io/) | v0.165.0 (extended) |
+| [Hugo](https://gohugo.io/) | v0.171.1 |
+| [Dart Sass](https://sass-lang.com/dart-sass) | 1.108.2 |
 | [Go](https://go.dev/) | 1.24.4 |
 
-Building requires the extended edition of Hugo. Older versions may fail to build.
+As of v0.171.1 Hugo no longer ships separate standard and extended editions. SCSS is compiled with Dart Sass, so `sass` must be on PATH at build time.
 
 ## Local development
 

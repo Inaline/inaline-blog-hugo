@@ -23,8 +23,8 @@
 
 | 项 | 决定 | 说明 |
 | --- | --- | --- |
-| 模板 | Hugo Go Template | v0.165 extended，输出静态 HTML |
-| 样式 | SCSS（LibSass 编译） | 分文件编写，Hugo 资产管道编译为单个 `main.min.<hash>.css` |
+| 模板 | Hugo Go Template | v0.171.1，输出静态 HTML |
+| 样式 | SCSS（Dart Sass 编译） | 分文件编写，Hugo 资产管道（dartsass）编译为单个 `main.min.<hash>.css` |
 | 脚本 | 原生 JavaScript（ES6+） | 无框架、无构建工具链 |
 | 图标 | Font Awesome 6 Free 6.7.2 | BootCDN 全量引入；主题自绘 SVG 走 `icon.html` |
 | 字体 | 汉仪唐美人 `HYTangMeiRen55W` + JetBrains Mono 系等宽体 | 本地自托管 woff2；正文默认手写体，代码使用等宽体 |
@@ -35,11 +35,13 @@
 
 ### 2.1 SCSS 编译器约束
 
-Hugo extended 内置 LibSass，环境暂无 Dart Sass：
+样式由 Dart Sass 编译（Hugo v0.171 起不再内置 LibSass）：`css.Sass` 使用 `transpiler: dartsass`，要求 `sass` 在 PATH 中。
 
-- 使用 `@import` 组织文件，不使用 `@use` / `@forward` / `math.div()`。
+- 用 `@use` 组织模块；`main.scss` 是唯一入口，新增文件在这里登记一次。
+- 跨文件复用 mixin 时由使用方显式 `@use '<file>' as *;`（如 `_comments.scss` / `_moments.scss` 复用 `_markdown.scss` 的 `md-divider`）。
+- 需要在选择器 / 媒体查询内部加载整份 CSS 时用 `sass:meta` 的 `meta.load-css()`（`_chroma.scss` 暗色配色）。
+- 数字开头的模块（`_404.scss`）必须显式取别名，模块命名空间不能以数字开头。
 - 可用变量、嵌套、`&`、mixins、`rgba()` / `mix()` 等。
-- ⏳ 待决策：LibSass 自 Hugo v0.153.0 起弃用。切换 Dart Sass 时把 `css.Sass` 的 `transpiler` 改为 `dartsass`，并把 `@import` 迁移为 `@use`；决策落定前保持现状。
 
 ### 2.2 全局样式约束
 
@@ -233,7 +235,7 @@ Hugo extended 内置 LibSass，环境暂无 Dart Sass：
 themes/inaline-theme/
 ├── assets/
 │   ├── css/
-│   │   ├── main.scss              # 入口：@import 汇总
+│   │   ├── main.scss              # 入口：@use 汇总
 │   │   ├── _tokens.scss           # 设计令牌（§3）
 │   │   ├── _fonts.scss            # @font-face
 │   │   ├── _chroma.scss           # Chroma 亮 / 暗配色的分发入口（§9.4）
@@ -353,7 +355,7 @@ themes/inaline-theme/
 ### 4.2 样式构建
 
 ```go-html-template
-{{ $opts := dict "outputStyle" "compressed" "transpiler" "libsass" }}
+{{ $opts := dict "outputStyle" "compressed" "transpiler" "dartsass" }}
 {{ $css := resources.Get "css/main.scss" | css.Sass $opts | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
 ```

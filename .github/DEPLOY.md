@@ -83,7 +83,7 @@ rm deploy_key deploy_key.pub known_hosts
 
 ## 部署行为
 
-- 构建：`hugo --minify --gc --baseURL "$SITE_BASE_URL"`，校验 `public/index.html` 存在。
+- 构建：workflow 先安装 Dart Sass 1.108.2（Hugo v0.171 起不再内置 SCSS 编译器），再执行 `hugo --minify --gc --baseURL "$SITE_BASE_URL"`，校验 `public/index.html` 存在。
 - 同步：`rsync -az --delete-delay --chmod=D755,F644`，并排除 `.user.ini` 和 `.well-known/`。
 - `--delete-delay` 会删除远端多余文件，因此站点根目录只应放本站产物；需要保留的文件必须在 workflow 中追加 `--exclude`。
 - 部署串行执行（`concurrency: deploy-production`），不会出现两次 rsync 交错。
@@ -94,8 +94,8 @@ rm deploy_key deploy_key.pub known_hosts
 
 | 配置 | 值 |
 | --- | --- |
-| 构建命令 | `hugo --minify --gc --baseURL "https://cf.inaline.net/"` |
-| 环境变量 | `SEO_MIRROR_OF=https://inaline.net` |
+| 构建命令 | `npm install -g sass@1.108.2 && hugo --minify --gc --baseURL "https://cf.inaline.net/"` |
+| 环境变量 | `SEO_MIRROR_OF=https://inaline.net`、`HUGO_VERSION=0.171.1` |
 
 `SEO_MIRROR_OF` 会让每个页面的 `<head>` 输出指回主站同路径的 `canonical`，并加上 `noindex, follow`。主站的服务器构建不设置该变量，保持可索引。必须在构建期设置：搜索引擎读取的是构建产物，URL 查询参数或前端 JS 注入的 meta 无法可靠生效。
 

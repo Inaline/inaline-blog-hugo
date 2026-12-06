@@ -127,6 +127,6 @@
      不需要前端 KaTeX / MathJax，也就没有额外样式或脚本 */}}
 
 {{/* 样式：SCSS 编译为单个 main.min.<hash>.css */}}
-{{ $opts := dict "outputStyle" "compressed" "transpiler" "libsass" }}
+{{ $opts := dict "outputStyle" "compressed" "transpiler" "dartsass" }}
 {{ $css := resources.Get "css/main.scss" | css.Sass $opts | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">

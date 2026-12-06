@@ -11,8 +11,8 @@
 // is-rendering 在替换后一直存在到 visit:end，不能用来控制隐藏态。
 // ---------------------------------------------------------------------------
 
-// 用长写而不是 shorthand：LibSass 压缩后 shorthand 会把相邻的 var() 之间
-// 的空格吃掉，长写不依赖 token 之间的空白。
+// 用长写而不是 shorthand：压缩后 shorthand 可能把相邻的 var() 之间的空格
+// 吃掉，长写不依赖 token 之间的空白。
 html.is-changing #swup-main {
   transition-property: opacity, translate;
   transition-duration: var(--duration-page-in);

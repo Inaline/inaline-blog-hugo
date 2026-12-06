@@ -21,10 +21,11 @@
 
 | 依赖 | 版本 |
 | --- | --- |
-| [Hugo](https://gohugo.io/) | v0.165.0（extended） |
+| [Hugo](https://gohugo.io/) | v0.171.1 |
+| [Dart Sass](https://sass-lang.com/dart-sass) | 1.108.2 |
 | [Go](https://go.dev/) | 1.24.4 |
 
-构建时 Hugo 需要 extended 版本；版本过低可能导致构建失败。
+Hugo v0.171.1 起官方不再区分 standard / extended 版本；SCSS 由 Dart Sass 编译，构建时 `sass` 需在 PATH 中。
 
 ## 本地预览
 
