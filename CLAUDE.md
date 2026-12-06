@@ -6,7 +6,7 @@
 
 Inaline 的个人中文 Hugo 博客。`hugo.yaml` 是实际生效的站点配置；自定义主题以内嵌源码的形式放在 `themes/inaline-theme`（受 Git 跟踪，不是子模块）。另有独立主题仓库 `hugo-theme-inaline`，但本仓库构建时使用内嵌副本。`public/` 与 `resources/_gen/` 是生成产物，已被 gitignore。
 
-环境要求：Hugo extended v0.165.0、Go 1.24.4（见 README）。Node 26 仅在本地运行 Waline 评论服务时需要。
+环境要求：Hugo v0.171.1（官方已不再区分 standard / extended）、Dart Sass 1.108.2、Go 1.24.4（见 README）。Node 26 仅在本地运行 Waline 评论服务时需要。
 
 `DESIGN.md` 是持续维护的设计/工程规范：只记录当前目标状态，不保留历史。源码注释会引用其中的章节（如 `§7.15`、`§8.8`）。修改 UI、布局或行为前先阅读相关章节，并在同一次改动中更新文档。站点文案、代码注释和文档均使用简体中文。
 
@@ -66,8 +66,8 @@ Waline 需要 Node `^26`。`waline/.env` 与 `waline/data/` 已被 gitignore，`
 
 ### 样式
 
-- 所有 SCSS 位于 `themes/inaline-theme/assets/css/`；`main.scss` 是唯一入口，新增 partial 必须在这里登记。`partials/head.html` 中的管线用 `css.Sass`（`transpiler: libsass`，compressed）编译，再 minify、fingerprint、加 SRI，最终产出单个 `/css/main.min.<hash>.css`。
-- LibSass 约束：只能用 `@import`，不能用 `@use` / `@forward` / `math.div()`。迁移 Dart Sass 是 DESIGN.md §2.1 记录的后续决策。
+- 所有 SCSS 位于 `themes/inaline-theme/assets/css/`；`main.scss` 是唯一入口，新增 partial 必须在这里登记。`partials/head.html` 中的管线用 `css.Sass`（`transpiler: dartsass`，compressed）编译，再 minify、fingerprint、加 SRI，最终产出单个 `/css/main.min.<hash>.css`。
+- Dart Sass 约束：用 `@use` 组织模块（`@import` 已弃用）；跨文件 mixin 由使用方显式 `@use '<file>' as *;`，选择器内加载整份 CSS 用 `meta.load-css()`，数字开头的模块须取别名。细节见 DESIGN.md §2.1。
 - 颜色、间距、阴影、圆角、z-index 和动效参数都来自 `_tokens.scss` 的 CSS 自定义属性。暗色模式通过 `dark-tokens` mixin 覆写；组件里不得硬编码主题色。遵循 DESIGN.md §2.2 的全局特异度和悬停规则。
 - 站点级 `assets/` 会覆盖同名主题资源（目前是友链演示图）。根目录的 `layouts/`、`assets/css/`、`assets/js/` 目前为空；主题代码放主题目录，站点专属资源放根目录。
 

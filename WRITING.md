@@ -6,9 +6,9 @@
 
 - `.github/DEPLOY.md`：服务器、Cloudflare、Waline 的部署与运维细节
 - `DESIGN.md`：主题设计、Markdown 渲染、组件规范
-- `CLAUDE.md`：本地 Claude Code 工作约定（已被 gitignore，不随仓库提交）
+- `CLAUDE.md`：本地 Claude Code 工作约定（develop 分支跟踪，发布到 main 时不带过去）
 
-环境：Hugo extended **v0.165.0**、Go 1.24.4。发布静态内容不需要 Node；只有本地跑 Waline 评论服务时才需要 Node 26。
+环境：Hugo **v0.171.1**、Dart Sass 1.108.2、Go 1.24.4。发布静态内容不需要 Node；只有本地跑 Waline 评论服务时才需要 Node 26。
 
 ## 0. 内容类型速查
 
