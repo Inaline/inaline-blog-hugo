@@ -11,15 +11,17 @@
 // Chroma 没有内置这两套样式，所以不走 hugo gen chromastyles。
 // ---------------------------------------------------------------------------
 
-@import 'chroma-light';
+@use 'sass:meta';
+
+@use 'chroma-light';
 
 :root[data-theme="dark"] {
-  @import 'chroma-dark';
+  @include meta.load-css('chroma-dark');
 }
 
 // 无 JS 时跟随系统深色（与 tokens 的兜底条件一致）
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    @import 'chroma-dark';
+    @include meta.load-css('chroma-dark');
   }
 }

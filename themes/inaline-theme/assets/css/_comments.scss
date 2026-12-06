@@ -9,6 +9,9 @@
 // 收进浅色气泡卡片，二级回复各自成卡。
 // ---------------------------------------------------------------------------
 
+// 复用 Markdown 的分割线样式（md-divider 定义在 _markdown.scss）
+@use 'markdown' as *;
+
 .post-comments {
   // 顶层评论头像直径。二级回复的缩进也以它为基准（头像 + 间距）
   --comment-avatar-size: 40px;
@@ -321,7 +324,7 @@
   bottom: calc(100% + var(--space-2));
   left: 0;
   z-index: var(--z-dropdown);
-  // LibSass 不认 min() 混单位，用 width + max-width 兜住窄屏
+  // 不依赖 min() 对混合单位的求值规则，用 width + max-width 兜住窄屏
   width: 360px;
   max-width: calc(100vw - 48px);
   padding: var(--space-2);

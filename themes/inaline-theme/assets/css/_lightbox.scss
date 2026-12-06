@@ -136,7 +136,7 @@ img[data-lightbox-ignore] {
   position: absolute;
   left: 50%;
   bottom: calc(var(--space-5) + 3.5rem + var(--space-2));
-  // LibSass 会把 CSS 的 min() 当成 Sass 函数求值，这里用 width + max-width 表达同一约束
+  // 不依赖 Sass 对 CSS min() 的求值规则，这里用 width + max-width 表达同一约束
   width: calc(100% - 2 * var(--space-6));
   max-width: 720px;
   margin: 0;
