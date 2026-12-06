@@ -158,7 +158,7 @@ params:
     # - 本地图片：assets 下的路径（如 images/avatar.jpg），走 resources.Get
     # - 留空 / 删除该行 → 头像与名称整块不渲染
     # 注意：站点部署在 https 下时网络图片必须 https，http 会被按混合内容拦截
-    avatar: "https://q.qlogo.cn/headimg_dl?dst_uin=2291374026&spec=640"
+    avatar: "images/avatar.jpg"
 
     hitokoto:
       - "我希望成为的幸福，仅仅为此我会在你身边。"
