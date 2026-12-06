@@ -38,6 +38,26 @@ git pull --rebase
 - **不要**把 `develop` 整体合并进 `main`，会把演示内容和 localhost 的 Waline 配置带进生产。
 - 两个分支的 `hugo.yaml` 不要混用：`main` 的 Waline 指向 `https://waline.inaline.net`，`develop` 指向 `http://localhost:8360`。
 
+### 1.1 日常脚本（可选）
+
+仓库自带 `scripts/blog.sh`，把常用操作收进一个交互菜单。直接运行：
+
+```bash
+./scripts/blog.sh
+```
+
+也可以带子命令：
+
+| 命令 | 作用 |
+| --- | --- |
+| `./scripts/blog.sh preview` | `hugo server -D`，预览含草稿 |
+| `./scripts/blog.sh post` | 交互填写 front matter，新建文章 |
+| `./scripts/blog.sh moment` | 按当前时间命名，新建动态 |
+| `./scripts/blog.sh check` | `hugo --minify` 构建检查 |
+| `./scripts/blog.sh publish [文件]` | 选草稿或改动文件，`draft: false`、构建校验、`git commit` |
+
+`publish` 只提交目标文件，不会带上其他暂存内容；它也**不会 push**，提交后会打印手动 `git push` 命令。也可以直接写 `./scripts/blog.sh publish my-post`。新建文章时脚本会校验 slug、列出已有分类/标签，并对新中文词条提示补 `_index.md`。
+
 ## 2. 文章
 
 ### 2.1 新建文章
