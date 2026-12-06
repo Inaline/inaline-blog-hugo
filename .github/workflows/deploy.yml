@@ -36,9 +36,14 @@ jobs:
         with:
           hugo-version: "0.171.1"
 
-      # Hugo v0.171 起不再内置 LibSass，SCSS 由外部 Dart Sass 编译
+      # Hugo 的 dartsass 通过 embedded 协议调用 sass；npm 版是纯 JS，不支持该协议
       - name: Install Dart Sass
-        run: npm install -g sass@1.108.2
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/dart-sass.tar.gz" \
+            https://github.com/sass/dart-sass/releases/download/1.108.2/dart-sass-1.108.2-linux-x64.tar.gz
+          tar -xzf "$RUNNER_TEMP/dart-sass.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/dart-sass/sass" --version
+          echo "$RUNNER_TEMP/dart-sass" >> "$GITHUB_PATH"
 
       - name: Build site
         run: hugo --minify --gc --baseURL "$SITE_BASE_URL"
