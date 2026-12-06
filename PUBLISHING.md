@@ -11,6 +11,8 @@
 
 环境：Hugo **v0.171.1**、Dart Sass 1.108.2。发布静态文章不需要 Node；只有本地跑 Waline 评论服务时才需要 Node 26。
 
+> `sass` 必须是原生 Dart Sass（embedded 协议），纯 JS 的 npm `sass` 会让 `hugo server` 构建失败。各平台安装方法见 README 的「Dart Sass 必须是原生二进制」。
+
 ## 0. 一句话流程
 
 ```bash
