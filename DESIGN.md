@@ -257,6 +257,7 @@ themes/inaline-theme/
 │   │   ├── _sidebar.scss          # 两栏骨架 + 侧栏（§7.8 / §8.5）
 │   │   ├── _footer.scss           # 页脚（§7.9）
 │   │   ├── _search.scss           # 全屏搜索浮层 + 搜索页（§7.15）
+│   │   ├── _404.scss              # 404 页面：配图 + 文本卡片 + 去遮罩页脚（§7.16）
 │   │   ├── _motion.scss           # 进入 / 滚动进场动效（§5.3）
 │   │   ├── _lightbox.scss         # 图片预览（§5.4）
 │   │   └── _transition.scss       # Swup 页面切换 / 进度条与进度圈 / Header 重播抑制（§5.5）
@@ -281,12 +282,14 @@ themes/inaline-theme/
 │   │   ├── pages/moments.js       # 动态列表：有评论的动态展示前 5 条预览（§7.14）；Waline 可用时全局加载
 │   │   └── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）；全局加载、注册表驱动
 │   ├── images/cover/              # cover1–3.jpg，Hero 背景与卡片兜底同池
+│   ├── images/404.svg             # 404 页面配图（§7.16）
 │   └── fonts/
 │       ├── HYTangMeiRen55W.woff2   # 正文手写体（全字集，preload）
 │       └── JetBrainsLxgwNerdMono-Regular.subset.woff2  # 代码等宽体（子集，不 preload）
 └── layouts/
     ├── baseof.html
     ├── home.html / page.html / section.html / taxonomy.html / term.html  # taxonomy：分类 / 标签索引页；term：词条页（§7.12）
+    ├── 404.html                   # 404 页面：白卡 + 返回首页 / 搜索入口（§7.16）
     ├── index.json                 # 首页 JSON 输出：搜索索引 /index.json（§7.15）
     ├── robots.txt                 # robots.txt 输出：屏蔽 /search/、声明 sitemap（§11）
     ├── _markup/render-codeblock.html  # 代码块 macOS 窗口外壳（§9.4）
@@ -538,7 +541,7 @@ Swup 的替换方式是**容器元素 clone 后 `replaceWith`**，不是只换 i
 - 固定顶部：`position: fixed`，高度 `--header-height`（56px），`z-index: var(--z-header)`。
   用 `fixed` 而非 `sticky`，整页背景（首页 / 分类 / 标签词条页）和首页 Hero 才能从 `y=0` 铺满并钻到 Header 底下。
 - 背景 `--header-bg` + `backdrop-filter: blur(--header-blur)`；用 `--shadow-header` 分层，不用分割线。
-- 内部三栏 Grid：`grid-template-columns: 1fr auto 1fr`，容器 `--container-width`，左右内边距 `--space-5`。中间导航绝对居中，不因左右宽度不等而偏移。
+- 内部三栏 Grid：`grid-template-columns: 1fr auto 1fr`，容器 `--container-width`，左右内边距 `--space-5`（`≤560px` 收为 10px，见 §6.9）。中间导航绝对居中，不因左右宽度不等而偏移。
 - 左 / 中 / 右三组显式 `grid-column: 1 / 2 / 3`：移动端中部导航 `display: none` 后，栅格自动排布不会把右操作区挤到第 2 列，两个按钮仍贴最右。
 - 进场：`.header-inner` 从上方 8px 淡入落位，`--duration-reveal`（§5.3）；`prefers-reduced-motion` 下直接显示。
 - 滚动态：滚动超过 8px 加 `.is-scrolled`，阴影升为 `--shadow-md`。
@@ -653,6 +656,7 @@ menu:
 | 项 | 规格 |
 | --- | --- |
 | 断点 | `max-width: 768px`：`.site-nav` 隐藏、`.menu-toggle` 显示；`min-width: 769px`：`.mobile-menu-root` 不渲染 |
+| 左右留白 | `≤560px`：`.header-inner` 左右内边距从 `--space-5` 收到 10px，比正文容器（`--space-4`）更贴边，Logo 与右侧按钮随之贴近屏幕边缘 |
 | 菜单按钮 | `.action-btn.menu-toggle`（36×36），`fa-bars`；`aria-label`、`aria-controls="mobile-menu"`、`aria-expanded`、`aria-haspopup="dialog"` |
 | 遮罩 | 全屏 fixed，`--menu-overlay` + `blur(--menu-overlay-blur)`；`z-index: --z-menu-overlay`；点击关闭，`touch-action: none` 阻止背景橡皮筋滚动 |
 | 抽屉 | 左侧 fixed，宽 `80vw`、上限 300px，高 `100dvh`，底色 `--color-elevated`，`--shadow-dropdown`，`z-index: --z-menu`；`translateX(-100%) → 0`，`--duration-base` |
@@ -855,7 +859,7 @@ menu:
 
 ### 7.9 页脚 ✅
 
-深色毛玻璃条：`--footer-scrim` + `backdrop-filter: blur(--footer-blur) saturate(1.08)`，白字 `--color-over-hero-soft`，`0.875rem / 1.6`，居中，上下 `--space-6`。它是全站唯一不随主题翻色的深色块。
+深色毛玻璃条：`--footer-scrim` + `backdrop-filter: blur(--footer-blur) saturate(1.08)`，白字 `--color-over-hero-soft`，`0.875rem / 1.6`，居中，上下 `--space-6`。它是全站唯一不随主题翻色的深色块。404 页面例外：页脚加 `.site-footer--plain`，不铺遮罩 / 毛玻璃，回到页面底色与正文配色（§7.16）。
 
 首页页脚压在整页背景图上。文章页、自定义页（hero / plain）、归档页、分类 / 标签索引页、搜索页与动态页（列表 / 详情）页脚由 `main.js` 把首页上次展示的封面写进 `--footer-cover`：`.has-cover-bg` 状态用 `linear-gradient(var(--footer-scrim), var(--footer-scrim))` 盖在图上（`background-size: cover`、居中、不重复），并取消无意义的毛玻璃；没有记录 / JS 不可用时退回普通深色玻璃。其余内页的页脚压在页面底色上（§7.1）。
 
@@ -925,7 +929,7 @@ menu:
 | 索引页顶部 | 参考归档页：`.post-hero.archive-hero` 封面（封面池第一张）+ 居中标题区；`body.has-post-hero`，`<main>` 加 `.main--taxonomy`（`padding-top: 0`）；不渲染 `.page-bg`，页脚输出封面背景（§7.9） |
 | 标题区 | 词条页 `.term-hero` 与索引页 `.archive-hero` 都采用居中标题 + 一行统计，都没有波浪；索引页大图下方直接接灰底；`.term-hero + .container` / `.taxonomy-layout` 分别补 `--space-6` 上边距 |
 | 标题 | 词条页 `.term-title` / 索引页 `.archive-hero .post-title`：`clamp(1.75rem, 4vw, 2.5rem)`、白色、居中；`display: flex` 让图标与文字同排，文字列 `text-wrap: balance`；背景图亮度不可控，加一档文字投影兜底（与首页 Hero 文案一致） |
-| 类型图标 | 标题文字前的图标（词条页 `.term-title-icon`、索引页 `.archive-title-icon`，`aria-hidden`，`0.8em`，`--color-over-hero-soft`）：分类用 `fa-regular fa-folder-open`，标签用 `fa-solid fa-tags`，与文章页分类 / 标签组的图标一致 |
+| 类型图标 | 标题文字前的图标（词条页 `.term-title-icon`、索引页 `.archive-title-icon`，`aria-hidden`，`0.8em`，`--color-over-hero-soft`）：分类词条页用该分类自己的 `icon`（词条 `_index.md`，缺省 `fa-regular fa-folder`），与文章页分类图标、侧栏 / 抽屉分类列表一致；标签词条页与分类 / 标签索引页用类型图标（分类 `fa-regular fa-folder-open`、标签 `fa-solid fa-tags`） |
 | 词条页统计 | 复用 `.post-meta` / `.post-meta-item` / `.post-meta-sep`，居中排一行：文章数（`fa-folder-open`）、总字数（`fa-file-lines`，正文去空白字符数求和，`format-number.html` 只加千分位、不折 k / M）、最近更新（`fa-calendar`，取各篇 `.Lastmod` 最大值；无有效日期时该项不渲染） |
 | 索引页统计 | 同一套 `.post-meta` 排版，三项为：词条数（`len .Data.Terms`）、文章数（posts 分区里至少带一个该词条的文章数，同一篇多次引用只算一次）、最近更新（这些文章 `.Lastmod` 最大值；无有效日期时该项不渲染） |
 | 词条页列表 | 标题区下方复用首页两栏布局（`container--wide` + `.layout`）：文章卡片 + 右侧栏 + 分页；列表与统计只取 `posts` 分区，动态等内容不进入词条页（§7.14） |
@@ -993,6 +997,25 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 令牌 | 新增 `--search-veil`（§3.2）与 `--z-search`（§3.4）；其余复用现有字体 / 色板 / 圆角 / 阴影 / 动效 |
 | 后续 | ⏳ 中文相关度 / 同义词 / 分词可继续调；内容量变大时再评估 Pagefind 或预构建倒排索引 |
 
+### 7.16 404 页面 ✅
+
+任意不存在的地址由静态服务器回退到构建产物 `/404.html`（模板 `layouts/404.html`，样式 `_404.scss`）。页面不铺整页背景，Header / 页脚保持默认不透明形态。≥769px 为左右两栏：左侧 404 配图、右侧文本左对齐；≤768px 回到居中单栏卡片（不显示配图，与两栏之前的版本一致）。视觉沿用正文卡与 Markdown h1 的装饰语言，让「空页面」也有站点签名。
+
+| 项 | 规格 |
+| --- | --- |
+| 状态 / 模板 | Hugo 404 是合成页面（`.Kind = "404"`，无内容文件）；`hugo server` 对不存在的路径返回该页并带 404 状态码，GitHub Pages / Cloudflare Pages 也自动回退到 `/404.html` |
+| 布局 | `.container--wide` 内居中一张白卡（桌面 `max-width: 880px` / ≤768px `560px`）；上下补 `--space-6`（`.main` 已为 fixed Header 让位）；不铺整页背景，`body` 无 `has-hero` / `has-post-hero` |
+| 两栏 | ≥769px：`.not-found-card` 用 Grid `minmax(0, .9fr) minmax(0, 1.1fr)`，列间距 `--space-7`，`align-items: center`；文本、按钮左对齐。≤768px：恢复居中单栏，配图 `display: none`，内容居中 |
+| 配图 | `assets/images/404.svg`（404 沙漠插画，已去掉 iconfont 的尺寸内联样式）：桌面左栏、最大宽 340px 居中，`<img alt="">` + 外层 `aria-hidden` 纯装饰；≤768px 不渲染 |
+| 卡片 | `--color-elevated` 底 + `--radius-lg` + `--shadow-sm`；内边距桌面 `--space-8 / --space-7`、≤768px `--space-8 / --space-6`、≤560px `--space-7 / --space-5` |
+| 编号 | 装饰性 `.not-found-code`（`aria-hidden`）：系统无衬线体 `--font-system`、字重 600、`clamp(3.5rem, 12vw, 5rem)`、`--color-primary`、`line-height: 1` |
+| 标题 | `h1.md-h1`「页面未找到」：复用 §9.2 的 h1 视觉（四角星 + 2px 实线 + 雪花），是页面唯一 h1；悬停位移 / 雪花滑动与 reduced-motion 降级沿用 `.md-h1` 规则 |
+| 说明 | 一行 `--color-text-muted` 文案，`max-width: 26em`，`text-wrap: pretty`；桌面左对齐、移动端居中 |
+| 出口 | 两枚 40px 按钮：主操作「返回首页」实心主题色（悬停 `--color-primary-hover`，文字恒为 `--color-on-primary`）；次操作「搜索文章」灰底（悬停铺 `--color-primary-soft`、文字转主题色），链接 `/search/`；`:focus-visible` 出 2px 主题色描边；桌面靠左、移动端居中 |
+| 页脚 | `footer.html` 在 `.Kind = "404"` 时加 `.site-footer--plain`：去掉 `--footer-scrim` 深色底与 `backdrop-filter`，文字用 `--color-text-muted`，链接 / 数字用主题色，悬停 `--color-primary-hover`（其余页面仍是 §7.9 的深色毛玻璃条） |
+| head | `head.html` 对 `.Kind = "404"` 输出标题「页面未找到」与固定 description（与页面文案一致），不走空 `.Title` / 站点描述兜底 |
+| 动效降级 | `prefers-reduced-motion` 下按钮过渡取消；标题动效由 §9.2 的全局规则关闭 |
+
 ---
 
 ## 8. 文章页 ✅
@@ -1018,7 +1041,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 - `.post-header` 仍用 `.container`（`--content-width`）居中；顶部内边距 `calc(--header-height + --space-2)` 给 fixed Header 让位，底部 `calc(--space-8 + --space-4 + --space-4)`（其中一档 `--space-4` 给浪花让位），整体比贴底时上提一档。
 - 标题 `clamp(1.75rem, 4vw, 2.5rem)`，白色、`text-wrap: balance`；不再加文字投影，靠大图遮罩保证可读。
 - 基本信息：图标 + 文案「发布于：…」「阅读时长：…」「字数：…」，横排、居中换行，颜色 `--color-over-hero-soft`；相邻信息之间用独立的 `.post-meta-sep` 竖线元素（1px 宽，颜色 / 高度与文字一致，左右间距由 `.post-meta` 的 `--space-2` gap 提供，`aria-hidden`）。阅读时长沿用文章卡片算法（正文去空白字符数 ÷ 400，向上取整、下限 1 分钟），字数取同一字符数；字数只加千分位逗号（`format-number.html` 传 `unit=false`），单篇不折成 k / M。
-- 分类与标签同排居中，均为纯文字链接：每组前放一枚组图标（分类 `fa-folder-open`、标签 `fa-tags`，`aria-hidden`，不写文字标签）；链接颜色 `--color-over-hero-soft`，标签保留 `#` 前缀，悬停提亮并加下划线；无对应术语时整组不渲染。
+- 分类与标签同排居中，均为纯文字链接：每个分类链接前放该分类自己的图标（词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder`，`aria-hidden`），标签组前放一枚 `fa-tags` 组图标，不写文字标签；链接颜色 `--color-over-hero-soft`，标签保留 `#` 前缀，悬停提亮并加下划线；无对应术语时整组不渲染。
 
 ### 8.3 正文两栏
 

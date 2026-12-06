@@ -175,7 +175,7 @@
 // --- 分类 / 标签 ---
 
 // 只做文字链接，不再用胶囊：压在照片上，悬停提亮 + 下划线。
-// 每组前放一枚组图标（分类 = 文件夹，标签 = tags），不写“分类 / 标签”文字
+// 分类链接各自带该分类的图标；标签组前放一枚 tags 组图标，不写“分类 / 标签”文字
 .post-taxonomies {
   display: flex;
   flex-wrap: wrap;
@@ -190,7 +190,8 @@
   align-items: center;
   gap: var(--space-2);
 
-  > i {
+  // 组图标（标签）与链接内的分类图标共用同一档样式
+  i {
     color: var(--color-over-hero-soft);
     font-size: 0.8125rem;
     opacity: .8;
@@ -212,6 +213,13 @@
     color: var(--color-over-hero);
     text-decoration: underline;
   }
+}
+
+// 图标与分类名的间距比组间距（--space-2）小一档，多分类并排时仍能分清分组
+.post-category {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 // --- 正文与侧栏 ---

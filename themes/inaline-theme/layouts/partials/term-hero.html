@@ -5,7 +5,8 @@
   区别是没有大图、没有波浪——词条页和首页一样用整页固定背景
   （page-background.html），标题区直接压在背景图上。
 
-  标题前的图标用来区分词条类型：分类用文件夹，标签用 tags。
+  标题前的图标：分类词条使用该分类自己的 icon（词条 _index.md），缺省文件夹；
+  标签词条仍用 tags 图标标明类型。
 
   统计只取三项，全部由本词条的文章在构建时算出，不额外发请求：
     文章数 / 总字数 / 最近更新
@@ -22,9 +23,9 @@
   {{ if .Lastmod.After $latest }}{{ $latest = .Lastmod }}{{ end }}
 {{ end }}
 
-{{/* 与文章页的分类 / 标签组图标保持一致 */}}
+{{/* 分类用词条自己的 icon，与文章页分类图标、侧栏 / 抽屉分类列表一致 */}}
 {{ $iconClass := "fa-solid fa-tags" }}
-{{ if eq .Data.Plural "categories" }}{{ $iconClass = "fa-regular fa-folder-open" }}{{ end }}
+{{ if eq .Data.Plural "categories" }}{{ $iconClass = .Params.icon | default "fa-regular fa-folder" }}{{ end }}
 
 <header class="term-hero">
   <div class="container term-header">

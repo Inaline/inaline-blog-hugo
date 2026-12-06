@@ -2,11 +2,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{/* 无标题页面（如动态）用日期兜底，避免标题里只剩一个孤零零的分隔点 */}}
 {{ $pageTitle := .Title }}
+{{/* 404 是合成页面，没有内容文件与标题（DESIGN.md §7.16） */}}
+{{ $is404 := eq .Kind "404" }}
+{{ if $is404 }}{{ $pageTitle = "页面未找到" }}{{ end }}
 {{ if and (not .IsHome) (not $pageTitle) (not .Date.IsZero) }}{{ $pageTitle = .Date.Format "2006年1月2日 15:04" }}{{ end }}
 {{/* 页面描述：front matter description → 正文摘要 → 站点描述，统一截断 160 字；
      同时供 meta description、Open Graph / Twitter Card 与 JSON-LD 使用 */}}
 {{ $description := "" }}
-{{ with or .Description (.Summary | plainify) site.Params.description }}{{ $description = . | truncate 160 }}{{ end }}
+{{ if $is404 }}
+  {{ $description = "你访问的页面不存在，可能已被移动或删除。" }}
+{{ else }}
+  {{ with or .Description (.Summary | plainify) site.Params.description }}{{ $description = . | truncate 160 }}{{ end }}
+{{ end }}
 <title>{{ if not .IsHome }}{{ with $pageTitle }}{{ . }} · {{ end }}{{ end }}{{ site.Title }}</title>
 {{ with $description }}<meta name="description" content="{{ . }}">{{ end }}
 {{ with site.Params.author }}<meta name="author" content="{{ . }}">{{ end }}
