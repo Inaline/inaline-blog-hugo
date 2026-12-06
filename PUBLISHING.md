@@ -9,7 +9,7 @@
 - `DESIGN.md`：主题设计、Markdown 渲染、组件规范
 - `CLAUDE.md`：本地 Claude Code 工作约定（已被 gitignore，不随仓库提交）
 
-环境：Hugo extended **v0.165.0**。发布静态文章不需要 Node；只有本地跑 Waline 评论服务时才需要 Node 26。
+环境：Hugo **v0.171.1**、Dart Sass 1.108.2。发布静态文章不需要 Node；只有本地跑 Waline 评论服务时才需要 Node 26。
 
 ## 0. 一句话流程
 
@@ -52,6 +52,24 @@ main（生产内容 + 生产配置）
 1. **文章写在 `main`。** 不要写在 `develop`，那边是演示内容，和 `main` 的真实内容已经分叉。
 2. **不要把 `develop` 整体合并进 `main`。** 会带进演示文章和 localhost 的 Waline 配置。主题/代码改动仍按 `CLAUDE.md` 的说明 cherry-pick。
 3. **不要混用两个分支的 `hugo.yaml`。** `main` 的 Waline 指向 `https://waline.inaline.net`，`develop` 指向 `http://localhost:8360`。
+
+### 1.1 日常脚本（可选）
+
+仓库自带 `scripts/blog.sh`，把常用操作收进一个交互菜单：
+
+```bash
+./scripts/blog.sh
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `./scripts/blog.sh preview` | `hugo server -D`，预览含草稿 |
+| `./scripts/blog.sh post` | 交互填写 front matter，新建文章 |
+| `./scripts/blog.sh moment` | 按当前时间命名，新建动态 |
+| `./scripts/blog.sh check` | `hugo --minify` 构建检查 |
+| `./scripts/blog.sh publish [文件]` | 选草稿或改动文件，`draft: false`、构建校验、`git commit` |
+
+`publish` 只提交目标文件，不会带上其他暂存内容；它也**不会 push**，提交后会打印 `git push origin main`。确认无误后再手动推送，推送即部署。也可以直接写 `./scripts/blog.sh publish my-post`。
 
 ## 2. 发布新文章
 
