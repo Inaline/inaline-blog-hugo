@@ -419,16 +419,16 @@ body.has-post-hero .site-header:not(.is-scrolled) {
 }
 
 // ---------------------------------------------------------------------------
-// 移动端左右留白：与正文容器同档收一档（§6.9）
+// 移动端左右留白：比正文容器更贴边（§6.9）
 //
-// ≤560px 时正文外壳的左右留白从 --space-5 收到 --space-4（见 _post.scss /
-// _article.scss），标题栏不跟着收，Logo 和右侧按钮就会比下方内容更靠内。
+// ≤560px 时标题栏内容左右边距收为 10px：比正文外壳的 --space-4 更紧一档，
+// 给 Logo 和右侧按钮多让出横向空间。
 // 只改左右，不用 padding 简写。
 // ---------------------------------------------------------------------------
 @media (max-width: 560px) {
   .header-inner {
-    padding-left: var(--space-4);
-    padding-right: var(--space-4);
+    padding-left: 10px;
+    padding-right: 10px;
   }
 }
 

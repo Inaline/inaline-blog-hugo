@@ -41,8 +41,13 @@
       <div class="post-taxonomies">
         {{ with $categories }}
           <span class="post-taxonomies-group">
-            <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-            {{ range . }}<a class="post-category" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
+            {{ range . }}
+              {{/* 每个分类显示自己的图标（词条 _index.md 的 icon），缺省文件夹 */}}
+              {{ $icon := .Page.Params.icon | default "fa-regular fa-folder" }}
+              <a class="post-category" href="{{ .RelPermalink }}">
+                <i class="{{ $icon }}" aria-hidden="true"></i><span>{{ .LinkTitle }}</span>
+              </a>
+            {{ end }}
           </span>
         {{ end }}
         {{ with $tags }}

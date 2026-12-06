@@ -1,0 +1,35 @@
+{{/*
+  404 页面（DESIGN.md §7.16）
+
+  部署平台把任意不存在的地址回退到构建产物 /404.html。
+  ≥769px：白卡左右两栏，左侧配图（assets/images/404.svg）、右侧文本左对齐；
+  ≤768px：保持原居中单栏卡片，不显示配图。
+  Header / 页脚沿用 baseof 的默认形态（不铺整页背景、不透明）。
+*/}}
+{{ define "main" }}
+<div class="container container--wide not-found-page">
+  <section class="not-found-card" aria-labelledby="not-found-title">
+    {{/* 配图纯装饰：404 信息由右栏文本承载 */}}
+    <div class="not-found-art" aria-hidden="true">
+      {{ with resources.Get "images/404.svg" }}
+        <img src="{{ .RelPermalink }}" alt="" width="1024" height="1024" decoding="async">
+      {{ end }}
+    </div>
+    <div class="not-found-body">
+      <p class="not-found-code" aria-hidden="true">404</p>
+      <h1 class="md-h1 not-found-title" id="not-found-title">页面未找到</h1>
+      <p class="not-found-text">你访问的地址不存在，可能已被移动或删除。检查一下链接，或者从下面重新出发。</p>
+      <div class="not-found-actions">
+        <a class="not-found-btn not-found-btn--primary" href="{{ site.Home.RelPermalink }}">
+          <i class="fa-solid fa-house" aria-hidden="true"></i>
+          <span>返回首页</span>
+        </a>
+        <a class="not-found-btn" href="{{ "/search/" | relLangURL }}">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <span>搜索文章</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+{{ end }}

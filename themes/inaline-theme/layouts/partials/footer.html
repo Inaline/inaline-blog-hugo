@@ -19,7 +19,8 @@
   {{ range partial "cover-pool.html" . }}{{ $coverURLs = $coverURLs | append .RelPermalink }}{{ end }}
 {{ end }}
 
-<footer class="site-footer"{{ if $coverURLs }} data-footer-covers="{{ delimit $coverURLs " " }}"{{ end }}>
+{{/* 404 页的页脚去掉深色遮罩（§7.16），与页面底色 / 正文配色一致 */}}
+<footer class="site-footer{{ if eq .Kind "404" }} site-footer--plain{{ end }}"{{ if $coverURLs }} data-footer-covers="{{ delimit $coverURLs " " }}"{{ end }}>
   <div class="container">
 
     {{/* 1. 备案号：filings 里一行写一条（工信部 / 公安），这里并排渲染。
