@@ -99,8 +99,8 @@
 --lightbox-fg:          #FFFFFF;                  // 预览按钮 / 缩放比例
 --lightbox-fg-muted:    rgba(255, 255, 255, .62); // 预览图注
 --lightbox-toolbar-bg:  rgba(255, 255, 255, .14); // 预览工具栏玻璃：亮色叠白偏亮，暗色加深（暗色在 dark-tokens 覆写）
---badge-bg:             #FFFFFF;                  // 置顶角标底色
---badge-fg:             #1F2328;                  // 置顶角标字色
+--badge-bg:             #FFFFFF;                  // 置顶角标底色（暗色覆写 #262626）
+--badge-fg:             #1F2328;                  // 置顶角标字色（暗色覆写 #E9E6E2）
 --code-dot-red:         #FF5F57;                  // 代码窗口交通灯（§9.4）
 --code-dot-yellow:      #FEBC2E;
 --code-dot-green:       #28C840;
@@ -121,9 +121,10 @@
 ```
 
 > `--brand-github` 是唯一例外：近黑色在暗色卡片上会消失，暗色下翻为 `#FFFFFF`。
-> 压在照片 / 深色上的色块（`--color-over-hero*`、`--post-hero-*`、`--footer-scrim`、`--badge-*`、`--glow-name`、`--moments-cover-scrim-*`）
+> 压在照片 / 深色上的色块（`--color-over-hero*`、`--post-hero-*`、`--footer-scrim`、`--glow-name`、`--moments-cover-scrim-*`）
 > 不跟主题翻色——它们坐在图片上，与页面底色无关。
 > `--lightbox-toolbar-bg` 是图片预览里的例外：按主题翻色，亮色叠白偏亮、暗色加深（§5.4）。
+> `--badge-*` 同样按主题翻色：亮色白底深字，暗色深底浅字（§7.7）。
 
 ### 3.2 中性色与代码窗口
 
@@ -792,7 +793,8 @@ menu:
 | 封面配置 | front matter `cover`：网络 URL 或 assets 路径；未配置则从封面池按 `index` 轮换 |
 | 可点区 | 整卡可点：标题与封面仍是真链接（封面链接 `tabindex="-1"` + `aria-hidden="true"`，标题链接的视觉重复）；卡片其余区域由 `data-card-href` + 点击监听跳转 |
 | 整卡点击 | 不铺覆盖层：覆盖层会接走全部指针事件，标题与摘要无法选中 / 复制。点击监听放过拖选文字后的那次 click，卡片文字保持可选中；带修饰键的点击不接管，新标签页走标题链接 |
-| 置顶角标 | `pinned: true` → 白底圆角标签 + `fa-thumbs-up` + "置顶"；贴封面外侧上角（交替卡镜像），`pointer-events: none`；`--badge-*` 两主题同值 |
+| 置顶角标 | `pinned: true` → 圆角标签 + `fa-thumbs-up` + "置顶"；贴封面外侧上角（交替卡镜像），`pointer-events: none`；`--badge-*` 亮色白底深字、暗色深底浅字 |
+| 置顶排序 | 首页与分类 / 标签词条页：`pinned: true` 的文章整体排到最前，置顶组内与其余文章都按日期倒序；由 `sort-posts.html` 统一组装。归档页、分区页、侧栏「最新文章」、动态页与搜索不置顶 |
 | 分页 | 按 `pagination.pagerSize`（10）；左右箭头 + `1 2 3` 页码；页数多时只显示首尾页与当前页前后各一页，中间用 `…` 收拢；总数不超过一页时不渲染 |
 | 分页边界 | 首页不渲染上一页箭头，末页不渲染下一页箭头（不做置灰态） |
 | 分页悬停 | 仅可点链接改变文字颜色，不改变背景色；当前页无悬停反馈 |
@@ -934,7 +936,7 @@ menu:
 | 类型图标 | 标题文字前的图标（词条页 `.term-title-icon`、索引页 `.archive-title-icon`，`aria-hidden`，`0.8em`，`--color-over-hero-soft`）：分类词条页用该分类自己的 `icon`（词条 `_index.md`，缺省 `fa-regular fa-folder`），与文章页分类图标、侧栏 / 抽屉分类列表一致；标签词条页与分类 / 标签索引页用类型图标（分类 `fa-regular fa-folder-open`、标签 `fa-solid fa-tags`） |
 | 词条页统计 | 复用 `.post-meta` / `.post-meta-item` / `.post-meta-sep`，居中排一行：文章数（`fa-folder-open`）、总字数（`fa-file-lines`，正文去空白字符数求和，`format-number.html` 只加千分位、不折 k / M）、最近更新（`fa-calendar`，取各篇 `.Lastmod` 最大值；无有效日期时该项不渲染） |
 | 索引页统计 | 同一套 `.post-meta` 排版，三项为：词条数（`len .Data.Terms`）、文章数（posts 分区里至少带一个该词条的文章数，同一篇多次引用只算一次）、最近更新（这些文章 `.Lastmod` 最大值；无有效日期时该项不渲染） |
-| 词条页列表 | 标题区下方复用首页两栏布局（`container--wide` + `.layout`）：文章卡片 + 右侧栏 + 分页；列表与统计只取 `posts` 分区，动态等内容不进入词条页（§7.14） |
+| 词条页列表 | 标题区下方复用首页两栏布局（`container--wide` + `.layout`）：文章卡片 + 右侧栏 + 分页；列表与统计只取 `posts` 分区，动态等内容不进入词条页（§7.14）；置顶文章排最前（§7.7） |
 | 索引页卡片 | `.taxonomy-card`：`--color-elevated` + `--shadow-sm` + `--radius-lg`，内边距 `--space-6`（≤560px 收为 `--space-5`）；头部标题用 `h2.taxonomy-title.md-h1` 复用 §9.2 的 h1 视觉（四角星 + 2px 实线 + 雪花），标题下方一行 muted 的「按文章数排序」提示 |
 | 索引页胶囊 | `.taxonomy-cloud` 可换行；`.taxonomy-chip` 为灰底 `--color-bg` 胶囊，标签名带主题色 `#` 前缀，名称后跟文章数（`0.8125rem` muted、等宽数字）；按 `.Data.Terms.ByCount` 排序；悬停整颗铺 `--color-primary`、文字转白；`:focus-visible` 主题色描边 |
 | 索引页侧栏 | 通用侧栏；索引页已经展示全部标签 / 分类，侧栏跳过同类卡片（标签索引不渲染标签卡，分类索引不渲染分类卡），另一类保留 |
@@ -988,9 +990,9 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 初态 | 只有搜索框 + 关闭按钮：无品牌、无标签、无键位提示、无文章列表；背景取当前页面封面 → `filter: blur(26px)` → `--search-veil`（亮色浅雾 / 暗色深雾）。**遮罩直接显示、不做淡入**，避免屏幕闪一下；封面淡入与搜索框入场仍为 `--duration-slower`（900ms） |
 | 搜索框 | 胶囊形（`border-radius: 999px`）、`--color-elevated` 底、1px `--color-border` 描边；**不加阴影**，只用边框与底色区分层级；聚焦转主题色；内高 64px（≤768px 为 56px）；关闭按钮在同一胶囊右端 |
 | 聚焦 | 输入框聚焦后浮层加 `.is-active`：搜索框从视口中央过渡到顶部（`--duration-slow` / `--ease-out`），并 sticky 在顶部，结果在下方滚动；空输入时结果区保持隐藏 |
-| 索引 | `hugo.yaml` 为首页追加 JSON 输出，`layouts/index.json` 生成 `/index.json`：posts + moments，字段 title / url / type / date / dateText / minutes / summary / content（完整纯文本）/ tags / categories / tagsText / categoriesText / cover；首页各页 `<link rel="search">` 指向它。`search-core.js` 首次搜索时 fetch，之后缓存 |
+| 索引 | `hugo.yaml` 为首页追加 JSON 输出，`layouts/index.json` 生成 `/index.json`：posts + moments，字段 title / url / type / date / dateText / minutes / summary / content（完整纯文本）/ tags / categories / tagsText / categoriesText / categoryIcon / cover；首页各页 `<link rel="search">` 指向它。`search-core.js` 首次搜索时 fetch，之后缓存 |
 | 搜索 | 本地 vendor 的 Fuse.js v7.1.0（Apache-2.0，`assets/js/vendor/fuse.min.js`）；`ignoreLocation: true`、`threshold: .3`、`minMatchCharLength: 1`，字段权重 title .45 / tags .2 / categories .15 / summary .1 / content .1；Fuse 多词默认不保证 AND，再按“每个词都出现在合并文本里”过滤。中文不依赖分词器，直接子串匹配 |
-| 结果 | 浮层取最多 5 条（`search-core.js` 渲染 `.post-card`，首页同款封面 / 元信息 / 标题 / 摘要）；文章与动态统一用卡片，meta 标出「文章 / 动态」和分类；Fuse `matches` 用于标题 / 摘要高亮。底部「查看全部文章」→ `/search/?q=…`；加载中 / 无结果 / 索引失败都有状态提示 |
+| 结果 | 浮层取最多 5 条（`search-core.js` 渲染 `.post-card`，首页同款封面 / 元信息 / 标题 / 摘要）；文章与动态统一用卡片，meta 标出「文章 / 动态」和分类，分类图标取首个分类词条 `_index.md` 的 `icon`（缺省文件夹，与文章页 / 侧栏一致）；Fuse `matches` 用于标题 / 摘要高亮。底部「查看全部文章」→ `/search/?q=…`；加载中 / 无结果 / 索引失败都有状态提示 |
 | 搜索页 | `/search/`：`content/search/_index.md` + `layouts/search/section.html`；归档式大图里只留标题 + 大搜索框（无统计 / 标签）。**默认只显示空态提示**，输入 / 带 `?q=` 进入后展开结果；结果区沿用站点两栏骨架：左侧结果卡列表，右侧 `partials/sidebar.html` 通用侧栏 |
 | 分页 | 搜索结果前端分页，每页 10 篇；翻页复用站点 `.pager` / `.pager-link` / `.pager-link.is-current` / `.pager-link--step` 视觉，页内切换并滚回结果顶部，URL 只保留 `?q=` |
 | URL | 浮层 `data-search-more` 链接随输入写成 `/search/?q=<关键词>`；搜索页 `pages/search.js` 读取 `?q=` 回填输入框并展开结果，输入 / 清空时用 `history.replaceState(window.history.state, …)` 同步 `?q=` 并保留 Swup 的历史状态；分页不写 URL |
@@ -1013,7 +1015,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 编号 | 装饰性 `.not-found-code`（`aria-hidden`）：系统无衬线体 `--font-system`、字重 600、`clamp(3.5rem, 12vw, 5rem)`、`--color-primary`、`line-height: 1` |
 | 标题 | `h1.md-h1`「页面未找到」：复用 §9.2 的 h1 视觉（四角星 + 2px 实线 + 雪花），是页面唯一 h1；悬停位移 / 雪花滑动与 reduced-motion 降级沿用 `.md-h1` 规则 |
 | 说明 | 一行 `--color-text-muted` 文案，`max-width: 26em`，`text-wrap: pretty`；桌面左对齐、移动端居中 |
-| 出口 | 两枚 40px 按钮：主操作「返回首页」实心主题色（悬停 `--color-primary-hover`，文字恒为 `--color-on-primary`）；次操作「搜索文章」灰底（悬停铺 `--color-primary-soft`、文字转主题色），链接 `/search/`；`:focus-visible` 出 2px 主题色描边；桌面靠左、移动端居中 |
+| 出口 | 两枚 40px 按钮：主操作「返回首页」实心主题色（悬停 `--color-primary-hover`，文字恒为 `--color-on-primary`）；次操作「搜索文章」灰底（悬停铺 `--color-primary-soft`、文字转主题色），点击打开页内全屏搜索浮层并直接聚焦输入框（`data-search-open`，不跳转 `/search/`）；`:focus-visible` 出 2px 主题色描边；桌面靠左、移动端居中 |
 | 页脚 | `footer.html` 在 `.Kind = "404"` 时加 `.site-footer--plain`：去掉 `--footer-scrim` 深色底与 `backdrop-filter`，文字用 `--color-text-muted`，链接 / 数字用主题色，悬停 `--color-primary-hover`（其余页面仍是 §7.9 的深色毛玻璃条） |
 | head | `head.html` 对 `.Kind = "404"` 输出标题「页面未找到」与固定 description（与页面文案一致），不走空 `.Title` / 站点描述兜底 |
 | 动效降级 | `prefers-reduced-motion` 下按钮过渡取消；标题动效由 §9.2 的全局规则关闭 |

@@ -40,6 +40,11 @@
   --post-nav-scrim: rgba(0, 0, 0, .45); // 上一篇 / 下一篇卡片整图压暗：暗色保持原档
   --lightbox-toolbar-bg: rgba(8, 10, 14, .55); // 图片预览工具栏：暗色加深，亮色叠白（§5.4）
 
+  // 置顶角标（§7.7）：暗色翻成深底浅字，与抬升层 / 正文同一套中性色；
+  // 亮色仍是白底深字，见 :root
+  --badge-bg: #262626;
+  --badge-fg: #E9E6E2;
+
   // 社交图标品牌色：取自各家官方色，一排联系方式里才分得开（用法见 _sidebar.scss）。
   // GitHub 的品牌色是近黑，落在暗色卡片上会整个消失——这是唯一一个需要翻色的品牌色，
   // 所以它单独出现在这里，跟 --color-bg 这些一起翻
@@ -102,7 +107,7 @@
   // 两种主题同值——遮罩的职责是"把背后的页面压暗"，不随主题翻色
   --menu-overlay: rgba(0, 0, 0, .45);
 
-  // 页脚毛玻璃条（见 _footer.scss）。与 --color-over-hero / --badge-bg 同类——
+  // 页脚毛玻璃条（见 _footer.scss）。与 --color-over-hero 同类——
   // 它是"压在封面图上的色块"，两种主题下取值相同，故**不进 dark-tokens**：
   // 跟着主题翻色的话，亮色下它会退回浅色，"和正文区分、更突出"就没了。
   // 写成等价的 rgba 而不是 color-mix(in srgb, #1a1a1a 48%, transparent)：
@@ -138,7 +143,7 @@
   --profile-avatar-size: 96px;
 
   // 社交图标品牌色（_sidebar.scss）：一排联系方式里，各家用自己的品牌色才分得开。
-  // 与 --color-over-hero / --badge-bg 同类——色块坐在卡片上而不是页面底色上，
+  // 与 --color-over-hero 同类——色块坐在卡片上而不是页面底色上，
   // 两种主题下取值相同，故不进 dark-tokens（GitHub 除外，见 dark-tokens）
   --brand-rss: #F26522;    // RSS 橙
   --brand-email: #3B82F6;  // 邮件的通用蓝（没有官方色）
@@ -151,11 +156,10 @@
   --moments-cover-scrim-top: rgba(0, 0, 0, .08);
   --moments-cover-scrim-bottom: rgba(0, 0, 0, .42);
 
-  // 封面角标（§7.7，当前只有"置顶"）：压在封面图上的白底角标。
-  // 两种主题下取值相同，故**不进 dark-tokens**——它坐在照片上而不是页面底色上，
-  // 跟着主题翻色会在亮色照片上糊掉（同 --color-over-hero / --glow-*）
+  // 封面角标（§7.7，当前只有"置顶"）：亮色白底深字，暗色在 dark-tokens
+  // 覆写为深底浅字，跟随卡片 / 浮层的中性色一起翻
   --badge-bg: #FFFFFF;
-  --badge-fg: #1F2328; // 与 --color-text 同值但语义不同：这是"照片上的字"，暗色下不能翻成浅色
+  --badge-fg: #1F2328; // 与亮色正文同值；暗色覆写 #E9E6E2
 
   // 代码窗口（§9.4）：亮色窗口配 JetBrains Light 的白色代码区（见 _chroma-light.scss），
   // 窗口条用 #F0F0F0，与白色代码区拉开一档色差；暗色值见 dark-tokens。

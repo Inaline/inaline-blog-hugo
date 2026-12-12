@@ -35,6 +35,16 @@
   {{- with $p.Params.tags -}}{{- $tags = . -}}{{- end -}}
   {{- $categories := slice -}}
   {{- with $p.Params.categories -}}{{- $categories = . -}}{{- end -}}
+  {{- /* 分类图标：搜索结果卡与文章页 / 侧栏保持一致，取首个分类词条的 icon，缺省文件夹 */ -}}
+  {{- $categoryIcon := "" -}}
+  {{- if eq $type "post" -}}
+    {{- $categoryIcon = "fa-regular fa-folder" -}}
+    {{- with $categories -}}
+      {{- with site.GetPage (printf "/categories/%s" (index . 0)) -}}
+        {{- with .Params.icon -}}{{- $categoryIcon = . -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
   {{- $docs = $docs | append (dict
     "title" $title
     "url" $p.RelPermalink
@@ -48,6 +58,7 @@
     "categories" $categories
     "tagsText" (delimit $tags " ")
     "categoriesText" (delimit $categories " ")
+    "categoryIcon" $categoryIcon
     "cover" $cover
   ) -}}
 {{- end -}}
