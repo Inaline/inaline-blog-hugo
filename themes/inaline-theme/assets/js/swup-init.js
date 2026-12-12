@@ -25,6 +25,15 @@
   // baseof 里由页面类型决定的两个互斥 class（§6 / §8）
   var PAGE_CLASSES = ['has-hero', 'has-post-hero'];
 
+  // 五个 Swup 容器（§5.5）；换页后的清理也要按同一组容器找节点
+  var CONTAINERS = [
+    '#swup-page-bg',
+    '#swup-header',
+    '#swup-mobile-menu',
+    '#swup-main',
+    '#swup-footer'
+  ];
+
   // 首次整页加载仍保留 Header 进场动画；第一次 SPA 导航后不再重播
   var firstNavigation = true;
 
@@ -96,13 +105,7 @@
   }
 
   var swup = new window.Swup({
-    containers: [
-      '#swup-page-bg',
-      '#swup-header',
-      '#swup-mobile-menu',
-      '#swup-main',
-      '#swup-footer'
-    ],
+    containers: CONTAINERS,
     // 动画只作用在主内容；Header / 抽屉 / 搜索 / 页脚瞬时替换
     animationSelector: reduce ? false : '#swup-main',
     // 只接管站内绝对 / 根相对链接，排除 href="#" 这类页内按钮
@@ -118,6 +121,27 @@
     if (typeof url !== 'string' || !url) return;
     swup.navigate(url);
   };
+
+  /**
+   * 移除换页后容器里的 <noscript> 降级节点。
+   *
+   * Swup 抓取下一页后用 DOMParser 解析 HTML，而 DOMParser 创建的文档默认
+   * 禁用脚本——解析器会把 <noscript> 的内容当成普通节点解析出来（包括
+   * <style>）。这些节点随容器 clone 进当前页面后就变成"活"的，例如侧栏
+   * 近期评论的 noscript 里那条 [data-sidebar-comment-list] { display: none }
+   * 会全局生效，把已渲染的评论列表藏起来；文章页的 noscript 提示也会重复
+   * 出现在评论区上方。当前页面脚本已启用，降级内容没有意义，整棵移除。
+   * 整页加载不受影响：那时浏览器按"脚本已启用"解析，noscript 内容只是惰性文本。
+   */
+  function stripNoscript() {
+    CONTAINERS.forEach(function (selector) {
+      var root = document.querySelector(selector);
+      if (!root) return;
+      Array.prototype.forEach.call(root.querySelectorAll('noscript'), function (node) {
+        node.remove();
+      });
+    });
+  }
 
   /** 入站文档：page:load 之后 Swup 会解析好 visit.to.document */
   function incomingDocument(visit) {
@@ -278,6 +302,9 @@
   });
 
   swup.hooks.on('content:replace', function (visit) {
+    // 默认处理器刚完成容器替换；先清掉 DOMParser 带进来的 noscript 降级节点
+    stripNoscript();
+
     var doc = incomingDocument(visit);
     if (!doc) return;
 
