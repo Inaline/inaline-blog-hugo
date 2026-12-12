@@ -512,7 +512,7 @@ Swup 的替换方式是**容器元素 clone 后 `replaceWith`**，不是只换 i
 | 钩子 | 行为 |
 | --- | --- |
 | `visit:start` | 首次导航加 `is-swup-nav`；执行 `inalinePageTeardown()`；关闭搜索浮层 / 移动抽屉 / 图片预览，并兜底移除 `search-open`、`is-menu-open`、`is-lightbox-open` 三个滚动锁 |
-| `content:replace` | 默认处理器已替换容器并写入 `<title>`；随后同步 body 的 `has-hero` / `has-post-hero`、`meta[name=description]`、`meta[name=robots]`、`link[rel=canonical]`、OG / Twitter / article 元信息、`#inaline-jsonld`、搜索浮层 `--search-cover` |
+| `content:replace` | 默认处理器已替换容器并写入 `<title>`；先移除容器内的 `<noscript>` 降级节点（Swup 的入站文档由 DOMParser 解析，该文档禁用脚本，`noscript` 内容会被解析成真实节点，其中的 `<style>` 随容器 clone 后生效；整页加载按脚本已启用解析，不受影响），再同步 body 的 `has-hero` / `has-post-hero`、`meta[name=description]`、`meta[name=robots]`、`link[rel=canonical]`、OG / Twitter / article 元信息、`#inaline-jsonld`、搜索浮层 `--search-cover` |
 | `page:view` | 依次调用 `inalineInit` → `inalinePageInit` → `inalineCommentInit` → `inalineWalineStatsInit` → `inalineSearchInit`；每个模块独立 try/catch，单个失败不中断导航 |
 | `visit:end` | 焦点移到新的 `#swup-main main`（`preventScroll`），并把新标题写入 `[data-swup-announcer]`（`aria-live="polite"`） |
 
@@ -912,7 +912,7 @@ menu:
 | 侧栏 | `[data-sidebar-stat="comments"]` 取全站已通过评论总数；`[data-sidebar-comments]` 请求 `type=recent`，渲染头像 / 昵称 / 相对时间 / 两行正文，链接到文章 `#comment-<顶层评论 id>` 锚点 |
 | 页脚 | 一次批量读四个站点计数器，回填 `data-footer-stat`；数字按 `zh-CN` 分组 |
 | 失败降级 | 请求失败只输出 `console.warn`，占位符保持不动；无 JS 时不做静态降级 |
-| 幂等 | 与其它脚本一致用 init + `dataset` 标记防重复；`window.inalineWalineStatsInit` 在 Swup `page:view` 复用；埋点按模块级 `lastTrackedPath` 去重，同一路径只计一次，A → B → A 各计一次 |
+| 幂等 / 换页 | `init` 可重复调用，`window.inalineWalineStatsInit` 在 Swup `page:view` 复用：卡片统计、博主卡、页脚每次按当前 DOM 现查节点回填；近期评论每次 `init` 都重新请求并重渲染，不再用一次性 `dataset` 门闩。请求按列表上的递增序号校验，只有最后一次请求且节点仍在文档里时才落地，慢响应不会写回已换掉的页面。埋点按模块级 `lastTrackedPath` 去重，同一路径只计一次，A → B → A 各计一次 |
 
 ### 7.12 分类 / 标签词条页与索引页 ✅
 

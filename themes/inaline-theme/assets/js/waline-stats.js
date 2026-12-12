@@ -240,21 +240,34 @@
   // 侧栏近期评论
   // -------------------------------------------------------------------------
 
+  /**
+   * 每次 init（整页载入 + Swup page:view）都重新拉取并重渲染。
+   * 旧实现用一次性 data-waline-comments-bound 标记防重复，是 Swup 之前的遗留：
+   * 换页后若卡片节点还在（或 init 在同一 DOM 上再次调用），请求会被直接跳过。
+   * 现在每次 init 递增列表上的序号，只有序号仍是最后一次、且节点还在文档里
+   * 的响应才会落地，避免慢请求把旧数据写回已经换过的页面。
+   */
   function initRecentComments() {
     var cards = document.querySelectorAll('[data-sidebar-comments]');
     Array.prototype.forEach.call(cards, function (card) {
-      if (card.dataset.walineCommentsBound === 'true') return;
-      card.dataset.walineCommentsBound = 'true';
-
       var list = card.querySelector('[data-sidebar-comment-list]');
       if (!list) return;
 
       var limit = parseInt(card.getAttribute('data-sidebar-comments-count'), 10);
       if (!isFinite(limit) || limit < 1) limit = 5;
 
+      var seq = (parseInt(list.dataset.walineRecentSeq, 10) || 0) + 1;
+      list.dataset.walineRecentSeq = String(seq);
+
+      function current() {
+        return list.isConnected && list.dataset.walineRecentSeq === String(seq);
+      }
+
       client.recent(limit).then(function (comments) {
+        if (!current()) return;
         renderRecentComments(list, comments);
       }, function (error) {
+        if (!current()) return;
         console.warn('[waline-stats] 近期评论加载失败', error);
         showListState(list, '评论加载失败');
       });
@@ -424,6 +437,7 @@
 
   init();
 
-  // 与 main.js / comment.js 的约定一致：后续接入 Swup 时由页面生命周期再次调用
+  // 与 main.js / comment.js 的约定一致：Swup 在 page:view 时再次调用，
+  // 每次切页都按新 DOM 重新回填（近期评论同样重新拉取）
   window.inalineWalineStatsInit = init;
 })();

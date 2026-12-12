@@ -26,6 +26,10 @@
       <li class="sidebar-comments-state">评论加载中…</li>
     </ul>
 
+    {{/* 无 JS 降级：隐藏加载占位并给出提示。Swup 换页时入站文档由 DOMParser
+         解析（禁用脚本），这棵 noscript 会变成真实节点，swup-init.js 会在
+         content:replace 后整体移除（§5.5）；否则里面的 <style> 会把已渲染的
+         列表重新藏起来。 */}}
     <noscript>
       <style>[data-sidebar-comment-list] { display: none; }</style>
       <p class="sidebar-comments-state">近期评论需要启用 JavaScript 才能加载。</p>
