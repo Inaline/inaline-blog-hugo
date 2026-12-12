@@ -401,7 +401,32 @@ func main() {
 
 ### 6.5 短代码
 
-主题当前只提供 **`friend-links`** 一个自定义短代码，用于友链页的站点卡片网格。友链数据直接写成 YAML 数组，必须使用 `{{< friend-links >}}` … `{{< /friend-links >}}` 形式（`{{< >}}` 不会被 Markdown 二次处理）：
+主题目前提供两个自定义短代码：**`bilibili`**（B 站视频嵌入）与 **`friend-links`**（友链页的站点卡片网格）。
+
+#### Bilibili 视频
+
+用 `bvid`（BV 号）或 `aid`（av 号）嵌入 B 站官方播放器，二选一：
+
+```markdown
+{{< bilibili bvid="BV1oK411q7mp" >}}
+{{< bilibili bvid="BV1oK411q7mp" page="2" danmaku="0" >}}
+{{< bilibili aid="170001" >}}
+```
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `bvid` / `aid` | 必填其一 | 视频 ID；同时填写时优先 `bvid`。 |
+| `page` | `1` | 合集 / 分 P 的集数。 |
+| `autoplay` | `0` | 填 `1` 尝试自动播放，受浏览器策略限制。 |
+| `danmaku` | `1` | 填 `0` 默认关闭弹幕。 |
+| `high_quality` | `1` | 填 `0` 请求普通画质。 |
+| `title` | `Bilibili 视频` | iframe 的无障碍名称。 |
+
+两个 ID 都没写时构建会直接报错。播放器容器锁定 16:9，窄屏自动等比缩小。
+
+#### 友链卡片
+
+`friend-links` 用于友链页的站点卡片网格。友链数据直接写成 YAML 数组，必须使用 `{{< friend-links >}}` … `{{< /friend-links >}}` 形式（`{{< >}}` 不会被 Markdown 二次处理）：
 
 ```markdown
 {{< friend-links >}}

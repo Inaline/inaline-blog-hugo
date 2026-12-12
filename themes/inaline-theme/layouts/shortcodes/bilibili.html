@@ -1,0 +1,47 @@
+{{/*
+  B 站视频嵌入（DESIGN.md §9.7）
+
+  用法：
+    {{< bilibili bvid="BV1oK411q7mp" >}}
+    {{< bilibili bvid="BV1oK411q7mp" page="3" danmaku="0" >}}
+    {{< bilibili aid="170001" >}}
+
+  参数：bvid / aid 二选一（同时给时优先 bvid）；page 默认 1；autoplay /
+  danmaku / high_quality 取 0 或 1，默认分别为 0 / 1 / 1；title 覆盖 iframe
+  的无障碍名称。输出 .bilibili-embed 容器（16:9），样式见 _embed.scss。
+  播放器由 B 站官方 player.html iframe 提供，不加载任何前端脚本。
+*/}}
+
+{{- $bvid := .Get "bvid" -}}
+{{- $aid := .Get "aid" -}}
+{{- $page := .Get "page" | default 1 -}}
+{{- $autoplay := .Get "autoplay" | default 0 -}}
+{{- $danmaku := .Get "danmaku" | default 1 -}}
+{{- $highQuality := .Get "high_quality" | default 1 -}}
+{{- $title := .Get "title" | default "Bilibili 视频" -}}
+
+{{- if and $bvid $aid -}}
+  {{- warnf "bilibili: %s 同时提供了 bvid 与 aid，已优先使用 bvid" .Page.RelPermalink -}}
+{{- end -}}
+{{- if not (or $bvid $aid) -}}
+  {{- errorf "bilibili: %s 必须提供 bvid 或 aid 参数" .Page.RelPermalink -}}
+{{- end -}}
+
+{{- $src := printf "https://player.bilibili.com/player.html?page=%v&autoplay=%v&danmaku=%v&high_quality=%v" $page $autoplay $danmaku $highQuality -}}
+{{- with $bvid -}}
+  {{- $src = printf "%s&bvid=%s" $src . -}}
+{{- else -}}
+  {{- $src = printf "%s&aid=%s" $src $aid -}}
+{{- end -}}
+
+<div class="bilibili-embed">
+  <iframe
+    src="{{ $src }}"
+    title="{{ $title }}"
+    scrolling="no"
+    frameborder="no"
+    allowfullscreen
+    allow="autoplay; fullscreen; picture-in-picture"
+    loading="lazy"
+  ></iframe>
+</div>

@@ -50,6 +50,7 @@ Waline 需要 Node `^26`。`waline/.env` 与 `waline/data/` 已被 gitignore，`
 - `content/moments/`——动态（短内容）。由 `layouts/moments/section.html` 和 `moments/page.html` 渲染；动态有独立分区，不会出现在首页、归档或分类/标签列表中。
 - `content/archives/_index.md` 与 `content/search/_index.md`——带专用模板的分区索引页。
 - `content/about.md`、`content/links.md`——使用 `type: custom` + `layout: hero` 或 `plain` 的常规页（模板为 `layouts/custom/hero.html` / `plain.html`）。自定义页不是文章，不进入任何文章列表。front matter 写 `comments: true` 才会渲染 Waline 评论区。
+- `bilibili` 短代码用 B 站官方 `player.html` iframe 嵌入视频（`bvid` / `aid` 二选一），输出 `.bilibili-embed` 16:9 容器；样式在 `_embed.scss`（DESIGN.md §9.7）。
 - `friend-links` 短代码解析 `{{< friend-links >}}` 标签之间的 YAML 数组；必须用 `{{< >}}` 形式，避免 Markdown 二次处理内容。
 - 分类/标签词条 URL 使用 `:slug`（`hugo.yaml` 的 `permalinks.term`）。每个 `content/tags/<词条>/_index.md` 和 `content/categories/<词条>/_index.md` 都必须设置 ASCII `slug`，并为中文路径加 `aliases`；否则 URL 会回退成中文路径。
 - `archetypes/default.md` 用于文章；`archetypes/moments.md` 是动态分区的 archetype。
