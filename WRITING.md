@@ -101,7 +101,7 @@ cover: "images/cover/cover2.jpg"
 | `summary` | 否 | 卡片摘要；不写时由正文自动截取。搜索索引也用它。 |
 | `description` | 否 | 可选覆盖项：`<meta name="description">`、卡片摘要、搜索摘要都优先用它。 |
 | `cover` | 否 | 封面：网络 URL，或 `assets/` 下的路径（如 `images/cover/cover2.jpg`）。不写时从 `params.hero.covers` 封面池轮换取一张。**不支持 page bundle 里的图片。** |
-| `pinned` | 否 | `true` 时卡片封面角显示「置顶」角标。**只加角标，不改变排序。** |
+| `pinned` | 否 | `true` 时卡片封面角显示「置顶」角标，并在首页、分类 / 标签词条页排到列表最前（置顶组内仍按日期倒序）。归档、侧栏「最新文章」与动态页不受影响。 |
 | `author` | 否 | 覆盖文章信息卡里的作者，默认取站点 `params.author`。 |
 | `aliases` | 否 | 文章改 URL 时填旧路径，如 `["/posts/old-name/"]`。 |
 
