@@ -22,6 +22,14 @@
   --color-text-muted: #A7A39D;
   --color-border: #343434;
 
+  // 发布热力图（§7.13）：空格 + 四档主题橙。暗底上低档用深橙棕，
+  // 高档回到品牌橙；五档靠明度拉开，不能沿用亮色的浅橙（会糊成一片亮斑）
+  --heatmap-0: #343434;
+  --heatmap-1: #4A2A1B;
+  --heatmap-2: #7A3B1F;
+  --heatmap-3: #B84D1F;
+  --heatmap-4: #FA5D19;
+
   // 引用正文：亮色 #6A737D 压在深底上太沉，暗色单独提亮；引号仍用主题色
   --color-quote-text: #B6B1AA;
 
@@ -186,6 +194,13 @@
   --color-text-muted: #6B7280;
   --color-border: #E5E7EB;
   --header-bg: rgba(255, 255, 255, 0.6);
+
+  // 发布热力图（§7.13）：空格 + 四档主题橙，档位越深发布越多
+  --heatmap-0: #E5E7EB;
+  --heatmap-1: #FFD9C7;
+  --heatmap-2: #FFAE8A;
+  --heatmap-3: #FB7F4D;
+  --heatmap-4: #FA5D19;
 
   // 字体
   --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",

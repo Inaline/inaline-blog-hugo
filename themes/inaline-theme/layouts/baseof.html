@@ -89,6 +89,8 @@
   {{ end }}
   {{ $searchPageJS := resources.Get "js/pages/search.js" | minify | fingerprint }}
   <script src="{{ $searchPageJS.RelPermalink }}" integrity="{{ $searchPageJS.Data.Integrity }}" defer></script>
+  {{ $archivesJS := resources.Get "js/pages/archives.js" | minify | fingerprint }}
+  <script src="{{ $archivesJS.RelPermalink }}" integrity="{{ $archivesJS.Data.Integrity }}" defer></script>
 
   {{/* Swup 页面过渡（§5.5）：核心与插件全部本地 vendor，沿用 Fuse 的加载方式。
          顺序固定：核心 → 滚动 / 进度 / 预加载 → 站点初始化脚本 */}}

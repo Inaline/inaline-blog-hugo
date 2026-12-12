@@ -1,43 +1,72 @@
 {{ define "main" }}
-{{/* 归档页（§7.13）：顶部大图 → 左侧时间线 + 右侧栏卡片。
-     时间线直接铺在页面灰底上（不套卡片），按年份分组、年份内按日期倒序。 */}}
+{{/* 归档页（§7.13）：顶部大图 → 左侧发布热力图 + 卡片内时间线 + 右侧栏卡片。
+     时间线整体套一张与文章正文卡同语言的白卡，不再直接铺在页面灰底上；
+     卡片内部仍是按年份分组、年份内按日期倒序的时间线。 */}}
 {{ partial "archive-hero.html" . }}
 
 {{ $posts := sort (where site.RegularPages "Section" "posts") "Date" "desc" }}
 <div class="container container--wide layout layout--sidebar-flow archive-layout">
   <div class="layout-main">
     {{ if $posts }}
-      <section class="archive-timeline" aria-label="文章归档时间线">
-        {{ range $posts.GroupByDate "2006" }}
-          <section class="archive-year">
-            <header class="archive-year-head">
-              <h2 class="archive-year-title">{{ .Key }}</h2>
-              <span class="archive-year-count">{{ len .Pages }} 篇</span>
-            </header>
+      {{ partial "post-heatmap.html" . }}
+      <div class="archive-card">
+        <section class="archive-timeline" aria-label="文章归档时间线">
+          {{ range $posts.GroupByDate "2006" }}
+            <section class="archive-year">
+              <header class="archive-year-head">
+                <h2 class="archive-year-title">{{ .Key }}</h2>
+                <span class="archive-year-count">{{ len .Pages }} 篇</span>
+              </header>
 
-            <ol class="archive-list">
-              {{ range .Pages }}
-                <li class="archive-item">
-                  <time class="archive-date" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "01-02" }}</time>
-                  <span class="archive-dot" aria-hidden="true"></span>
-                  <div class="archive-body">
-                    <a class="archive-link" href="{{ .RelPermalink }}">{{ .Title }}</a>
-                    {{ with .GetTerms "categories" }}
-                      <div class="archive-item-meta">
-                        <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-                        {{ range $i, $term := . }}
-                          {{ if $i }}<span class="archive-meta-sep">·</span>{{ end }}
-                          <a href="{{ $term.RelPermalink }}">{{ $term.LinkTitle }}</a>
-                        {{ end }}
-                      </div>
-                    {{ end }}
-                  </div>
-                </li>
-              {{ end }}
-            </ol>
-          </section>
-        {{ end }}
-      </section>
+              {{/* 同一天可能有多篇：只有当天第一条挂热力图锚点，避免重复 id */}}
+              {{ $seenDates := dict }}
+              <ol class="archive-list">
+                {{ range .Pages }}
+                  {{ $dateKey := .Date.Format "2006-01-02" }}
+                  {{ $isFirstOfDay := not (isset $seenDates $dateKey) }}
+                  {{ $seenDates = merge $seenDates (dict $dateKey true) }}
+                  <li class="archive-item"{{ if $isFirstOfDay }} id="archive-{{ $dateKey }}"{{ end }}>
+                    <time class="archive-date" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "01-02" }}</time>
+                    <span class="archive-dot" aria-hidden="true"></span>
+                    <div class="archive-body">
+                      <a class="archive-link" href="{{ .RelPermalink }}">{{ .Title }}</a>
+                      {{ $categories := .GetTerms "categories" }}
+                      {{ $tags := .GetTerms "tags" }}
+                      {{ if or $categories $tags }}
+                        <div class="archive-item-meta">
+                          {{ with $categories }}
+                            <span class="archive-taxonomy-group">
+                              {{ range $i, $term := . }}
+                                {{ if $i }}<span class="archive-meta-sep">·</span>{{ end }}
+                                {{/* 每个分类显示自己的图标（词条 _index.md 的 icon），缺省文件夹，
+                                     与文章页 / 侧栏分类列表同一套口径 */}}
+                                {{ $icon := $term.Page.Params.icon | default "fa-regular fa-folder" }}
+                                <span class="archive-category">
+                                  <i class="{{ $icon }}" aria-hidden="true"></i>
+                                  <a href="{{ $term.RelPermalink }}">{{ $term.LinkTitle }}</a>
+                                </span>
+                              {{ end }}
+                            </span>
+                          {{ end }}
+                          {{ with $tags }}
+                            <span class="archive-taxonomy-group archive-taxonomy-group--tags">
+                              <i class="fa-solid fa-tags" aria-hidden="true"></i>
+                              {{ range $i, $tag := . }}
+                                {{ if $i }}<span class="archive-meta-sep">·</span>{{ end }}
+                                <a href="{{ $tag.RelPermalink }}">#{{ $tag.LinkTitle }}</a>
+                              {{ end }}
+                            </span>
+                          {{ end }}
+                        </div>
+                      {{ end }}
+                    </div>
+                  </li>
+                {{ end }}
+              </ol>
+            </section>
+          {{ end }}
+        </section>
+      </div>
     {{ else }}
       <p class="empty-hint">暂无文章</p>
     {{ end }}

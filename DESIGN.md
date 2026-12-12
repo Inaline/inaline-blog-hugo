@@ -250,7 +250,8 @@ themes/inaline-theme/
 │   │   ├── _post.scss             # 文章卡片 / 分页 / 标签（§7.7）
 │   │   ├── _markdown.scss         # Markdown 正文排版（§9）
 │   │   ├── _term.scss             # 分类 / 标签词条页标题区 + 索引页标签卡（§7.12）
-│   │   ├── _archive.scss          # 归档页：顶部大图 + 时间线（索引页复用大图，§7.12 / §7.13）
+│   │   ├── _archive.scss          # 归档页：顶部大图 + 卡片内时间线（索引页复用大图，§7.12 / §7.13）
+│   │   ├── _heatmap.scss          # 归档页发布热力图：卡片 / 月份行 / 格子与图例（§7.13）
 │   │   ├── _moments.scss          # 动态页：封面卡 + 动态流 + 详情评论卡（§7.14）
 │   │   ├── _article.scss          # 文章页 / 自定义 hero 页：顶部大图 / 标题区 / 正文两栏 / 信息卡（§8 / §10）
 │   │   ├── _custom.scss           # 自定义 plain 页的外层正文卡（§10）
@@ -283,7 +284,8 @@ themes/inaline-theme/
 │   │   ├── pages/home.js          # 首页：一言打字机 + 背景切换 + 轮播图（含触屏横向滑动）；全局加载、注册表驱动
 │   │   ├── pages/post.js          # 文章页 / 自定义 hero 页：目录高亮 / 折叠 / 阅读进度（§8.5 / §10）；全局加载、注册表驱动
 │   │   ├── pages/moments.js       # 动态列表：有评论的动态展示前 5 条预览（§7.14）；Waline 可用时全局加载
-│   │   └── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）；全局加载、注册表驱动
+│   │   ├── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）；全局加载、注册表驱动
+│   │   └── pages/archives.js      # 归档页：窄屏热力图滚到最右（§7.13）；全局加载、注册表驱动
 │   ├── images/cover/              # cover1–3.jpg，Hero 背景与卡片兜底同池
 │   ├── images/404.svg             # 404 页面配图（§7.16）
 │   └── fonts/
@@ -300,7 +302,7 @@ themes/inaline-theme/
     ├── _markup/render-table.html      # 表格外层滚动容器（§9.4）
     ├── _markup/render-passthrough.html # 数学公式构建时渲染（§9.6）
     ├── posts/page.html            # 文章页（§8，覆盖通用 page.html）
-    ├── archives/section.html      # 归档页：顶部大图 + 时间线（§7.13）
+    ├── archives/section.html      # 归档页：顶部大图 + 卡片内时间线（§7.13）
     ├── search/section.html        # 搜索页：大图 + 搜索框 + 两栏结果 / 分页（§7.15）
     ├── moments/section.html       # 动态列表：封面卡 + 动态流（§7.14）
     ├── moments/page.html          # 动态详情：单条动态 + 评论区（§7.14）
@@ -323,6 +325,7 @@ themes/inaline-theme/
         ├── term-hero.html         # 分类 / 标签词条页顶部标题区（§7.12）
         ├── taxonomy-hero.html     # 分类 / 标签索引页顶部大图（§7.12）
         ├── archive-hero.html      # 归档页顶部大图与统计（§7.13）
+        ├── post-heatmap.html      # 归档页发布热力图：最近 53 周 × 7 天的发布密度（§7.13）
         ├── moments-cover.html     # 动态页封面：封面图 + 博主信息 + 头像（§7.14）
         ├── moment-item.html       # 单条动态：头像 / 正文 / 配图 / 日期与操作（§7.14）
         ├── author-avatar.html     # 博主头像解析：侧栏 / 动态共用（§7.8 / §7.14）
@@ -945,16 +948,22 @@ menu:
 
 ### 7.13 归档页 ✅（demo）
 
-归档页（`/archives/`）不铺整页背景：顶部是文章页同款大图（无波浪），下方内容直接落在灰色页面底上。左侧是按年份分组的时间线，右侧沿用侧栏卡片；页脚像文章页一样显示封面背景。
+归档页（`/archives/`）不铺整页背景：顶部是文章页同款大图（无波浪），下方回到灰色页面底。左侧自上而下是发布热力图卡与一张与文章正文卡同语言的大卡片，按年份分组的时间线铺在大卡片内；右侧沿用侧栏卡片；页脚像文章页一样显示封面背景。
 
 | 项 | 规格 |
 | --- | --- |
-| 模板 | `layouts/archives/section.html` 渲染 `partials/archive-hero.html`，下方左侧时间线 + `partials/sidebar.html` |
+| 模板 | `layouts/archives/section.html` 渲染 `partials/archive-hero.html`，下方左侧 `.heatmap-card` + `.archive-card` 内时间线 + `partials/sidebar.html` |
 | 顶部大图 | 复用 `.post-hero` 结构与 `.post-hero-image` / 压暗遮罩；封面取封面池第一张（`post-cover.html`，归档页无 front matter cover）；标题区在图上垂直居中（与词条页视觉一致），没有浪花，大图底部直接接灰底 |
 | 标题区 | `.archive-hero .post-header`：标题 `clamp(1.75rem, 4vw, 2.5rem)`、白色居中，标题前放 `fa-solid fa-box-archive` 归档图标（与导航一致）；统计复用文章页 `.post-meta`：文章数 / 总字数 / 最近更新 |
 | 页面状态 | `body.has-post-hero`（Header 顶部透明）+ `.main--archive`（`padding-top: 0`）；不渲染 `.page-bg`，正文落在 `--color-bg` 灰底 |
-| 两栏 | `.container--wide` + `.layout`：左侧 `.layout-main` 直接平铺时间线，右侧 `.sidebar` 卡片；≤1080px 时按全局规则撤掉侧栏 |
-| 时间线 | `site.RegularPages` 中 `Section == "posts"` 的文章按日期倒序，`GroupByDate "2006"` 分年；年份标题 + 篇数；条目为「日期（`01-02`）/ 轴点 / 标题 + 分类」三列网格，左侧竖轴贯穿本年列表，轴点用主题色描边；无分页，全部文章一次铺开 |
+| 两栏 | `.container--wide` + `.layout`：左侧 `.layout-main` 依次放 `.heatmap-card` 与 `.archive-card`，右侧 `.sidebar` 卡片；≤1080px 时按全局规则撤掉侧栏 |
+| 发布热力图 | `partials/post-heatmap.html` 在构建期生成：只取 `posts` 分区，按 `.Date` 归日、同日多篇累计；窗口为最近 12 个月（本周周一往前推 52 周，共 53 列 × 7 行，周一为第一行）；当前周里晚于构建时间的格子留空；档位 0 / 1 / 2 / 3 / 4+ 篇 |
+| 热力图卡片 | `.heatmap-card` 与 `.archive-card` 同一套白面 / 阴影 / 圆角，内边距随断点同步收紧；顶部标题（`fa-regular fa-calendar-check`）+ 统计（近一年发布数 / 活跃天数 / 最长连续天数），底部图例；下方与时间线卡片间距 `--space-5`；≥1081px 时与右侧博主卡共用 `min-height: 272px`，顶行两张卡底边对齐（图例 `margin-top: auto` 吸底） |
+| 热力图配色 | `--heatmap-0` ~ `--heatmap-4` 定义在 `_tokens.scss`：亮色空格为边框灰、1–4 档由浅到深铺主题橙；暗色低档用深橙棕、高档回到品牌橙 |
+| 热力图交互 | 无发布的格子用原生 `title` 悬停提示「日期 · 无发布」；有发布的格子是真链接（`href="#archive-YYYY-MM-DD"`），点击平滑滚到时间线当天第一条，`tabindex="-1"` 不占用 Tab 序（键盘用户直接走时间线）；网格 `role="group"` + `aria-label` 概括统计，空档格子 `aria-hidden` |
+| 热力图窄屏 | 网格横向滚动；`pages/archives.js` 在 `page:view` 把滚动容器推到最右（最近一周），桌面放得下时不移动 |
+| 外层卡片 | `.archive-card`：`--color-elevated` + `--shadow-sm` + `--radius-lg`，内边距 `--space-6`（≤768px `--space-5`，≤560px `--space-4`，与文章正文卡 `.post-content` 同步收紧）；时间线不再直接铺在页面灰底上 |
+| 时间线 | `site.RegularPages` 中 `Section == "posts"` 的文章按日期倒序，`GroupByDate "2006"` 分年；年份标题（`2.25rem`）+ 篇数，年份之间 `--space-8`；条目为「日期（`01-02`）/ 轴点 / 标题 + 分类与标签」三列网格，分类图标取词条 `_index.md` 的 `icon`、缺省文件夹，标签带 `#` 前缀，两类信息分组排列（组间 `--space-4`）；左侧竖轴贯穿本年列表，轴点用主题色描边、底色取 `--color-elevated`（挖空轴线）；每天第一条挂 `id="archive-YYYY-MM-DD"` 作为热力图锚点，`scroll-margin-top` 让开 fixed Header，`:target` 时标题转主题色；无分页，全部文章一次铺开 |
 | 页脚 | `footer.html` 对归档页输出 `data-footer-covers`，`main.js` 按首页记忆封面写入 `--footer-cover`（§7.9） |
 
 ### 7.14 动态页 ✅

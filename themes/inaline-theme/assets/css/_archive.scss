@@ -2,8 +2,8 @@
 // 归档页（DESIGN.md §7.13）
 //
 // 顶部大图复用 .post-hero（见 _article.scss），但没有正文卡片与浪花：
-// 大图下方直接铺灰色页面底，左侧时间线、右侧侧栏卡片。
-// 时间线不套白卡，年份是分段标题，条目 = 日期 / 轴点 / 标题 + 分类。
+// 大图下方是灰色页面底，左侧放一张与文章正文卡同语言的白卡，时间线铺在卡内；
+// 右侧仍是侧栏卡片。时间线按年份分段，条目 = 日期 / 轴点 / 标题 + 分类与标签。
 // 分类 / 标签索引页（§7.12）复用同一条居中大图（.post-hero.archive-hero），
 // 只是下方换成 .taxonomy-card；本文件的标题区样式因此同时服务两类页面。
 // ---------------------------------------------------------------------------
@@ -64,9 +64,20 @@
 
 // --- 两栏骨架 ---
 
-// 大图与时间线之间的呼吸；.layout 负责左主栏 + 右侧栏
+// 大图与卡片之间的呼吸；.layout 负责左主栏 + 右侧栏
 .archive-layout {
   padding-top: var(--space-6);
+}
+
+// --- 外层大卡片 ---
+
+// 与文章页正文卡（.post-content，§8.3）和侧栏卡同一套白面 / 阴影 / 圆角：
+// 归档页不再把时间线直接平铺在页面灰底上，而是整块收进一张卡片
+.archive-card {
+  padding: var(--space-6);
+  background: var(--color-elevated);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 // --- 时间线 ---
@@ -82,7 +93,7 @@
   margin-top: var(--space-8);
 }
 
-// 年份标题：直接铺在灰底上，不加卡片和分割线
+// 年份标题：卡片内的分段标题，不加额外的卡片和分割线
 .archive-year-head {
   display: flex;
   align-items: baseline;
@@ -128,6 +139,13 @@
   column-gap: var(--archive-gap);
   align-items: start;
   padding: var(--space-3) 0;
+  // 热力图点击的落点：fixed Header 之下留出一档呼吸
+  scroll-margin-top: calc(var(--header-height) + var(--space-4));
+}
+
+// 从热力图跳过来时给标题一个主题色提示（:target 随 hash 更新）
+.archive-item:target .archive-link {
+  color: var(--color-primary);
 }
 
 .archive-date {
@@ -138,7 +156,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-// 轴点：底色挖空轴线，主题色描边做节点
+// 轴点：底色挖空轴线，主题色描边做节点。
+// 底色必须跟卡片一致（--color-elevated），否则白卡上会露出灰点
 .archive-dot {
   position: relative;
   z-index: 1;
@@ -147,7 +166,7 @@
   margin-top: 6px;
   border: 2px solid var(--color-primary);
   border-radius: 50%;
-  background: var(--color-bg);
+  background: var(--color-elevated);
 }
 
 .archive-body {
@@ -170,7 +189,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  // 行内 4px；分类组与标签组之间留 16px，两类信息分得开
+  gap: var(--space-1) var(--space-4);
   margin-top: 2px;
   color: var(--color-text-muted);
   font-size: 0.75rem;
@@ -189,11 +209,29 @@
   }
 }
 
+// 分类组 / 标签组各自保持成组，内部可换行
+.archive-taxonomy-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.archive-category {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .archive-meta-sep {
   opacity: .55;
 }
 
 @media (max-width: 768px) {
+  .archive-card {
+    padding: var(--space-5);
+  }
+
   .archive-timeline {
     --archive-date-width: 46px;
     --archive-gap: var(--space-2);
@@ -205,6 +243,37 @@
 
   .archive-link {
     font-size: 1rem;
+  }
+}
+
+// 与文章正文卡同步收紧：手机上卡片内边距 24 → 16
+@media (max-width: 560px) {
+  .archive-card {
+    padding: var(--space-4);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 桌面端顶行对齐（§7.13）
+//
+// 侧栏只在 >1080px 出现，此时让热力图卡与右侧博主卡等高，第一行两张卡的
+// 底边对齐。博主卡自然高度约 272px（96 头像 + 名称 / 数据 / 社交 + 内边距）；
+// 两侧共用同一个下限，内容不足时补齐。热力图多出来的高度由 legend 吸底消化。
+// ---------------------------------------------------------------------------
+
+@media (min-width: 1081px) {
+  .archive-layout .heatmap-card,
+  .archive-layout .sidebar-profile {
+    min-height: 272px;
+  }
+
+  .archive-layout .heatmap-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .archive-layout .heatmap-legend {
+    margin-top: auto;
   }
 }
 
