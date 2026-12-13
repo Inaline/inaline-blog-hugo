@@ -1,248 +1,403 @@
 ---
-title: "Markdown 元素渲染演示"
+title: "主题 Markdown 渲染演示"
 date: 2026-02-10T05:20:00+08:00
 draft: false
 categories: ["技术"]
 tags: ["演示", "排版", "主题"]
-summary: "从标题、列表到长代码和宽表格，用一篇杂货铺风格的样本，把主题的文章排版元素摆一遍。"
+summary: "演示主题对 Markdown（GFM）语法与 bilibili、tabs、notice 短代码的渲染效果，并作为写作时的语法查询文档。"
 cover: "images/cover/cover1.jpg"
 ---
 
-## 写在前面
+本文档用于展示 inaline 主题的 Markdown 渲染效果，并作为写作时的语法参考。全文分为两部分：第 1 部分介绍 Markdown 自带语法（遵循 GFM 标准），第 2 部分介绍主题提供的短代码。各部分先给出源码，再展示实际渲染结果，便于对照查阅。
 
-货架上的东西多了，总得按类别归置一下。这篇就当是杂货铺的标签册：把 Markdown 常用的元素挨个摆出来，看看它们在文章页里长什么样，也方便以后照着抄。
+## 1. Markdown 自带语法
 
-正文从二级标题开始，一级标题留给文章标题本身。(๑•̀ㅂ•́)و✧
+### 1.1 标题与段落
 
-## 标题与段落
+先看标题层级与段落的写法：
 
+````markdown
+# 一级标题
+## 二级标题
 ### 三级标题
+#### 四级标题
+##### 五级标题
+###### 六级标题
+
+段落之间以空行分隔。行尾加两个空格可以强制换行，  
+这一行从新行开始；行尾加反斜杠也可以达到同样效果。\
+这一行同样另起一行。
+````
+
+一级至三级标题分别对应文章标题、章标题与节标题，本文自身的层级即为示例。下面展示四级至六级标题与段落换行：
 
 #### 四级标题
 
-段落之间用空行分隔。这一段用来观察中文正文的行高、字距与段间距；连续读下来，应该不觉得挤。
+##### 五级标题
 
-这是另一段。行尾加两个空格可以强制换行，  
-这一行会从新的一行开始。
+###### 六级标题
 
-行尾加反斜杠也可以达到同样的效果。\
-这是反斜杠换行后的内容。
+段落之间以空行分隔。行尾加两个空格可以强制换行，  
+这一行从新行开始；行尾加反斜杠也可以达到同样效果。\
+这一行同样另起一行。
 
-## 行内元素
+### 1.2 行内样式
 
-**粗体**、*斜体*、***粗斜体***、~~删除线~~、`行内代码`。
+行内样式用于强调局部内容：
 
-链接写法：[行内链接](https://gohugo.io/ "Hugo 官网")、[站内链接](/about/)、<https://commonmark.org/>。进货前查资料，开 [Hugo 文档](https://gohugo.io/documentation/ "Hugo 文档") 比翻聊天记录靠谱。
+```markdown
+**加粗**、*斜体*、***粗斜体***、~~删除线~~、`行内代码`。
 
-键盘按键：<kbd>Ctrl</kbd> + <kbd>C</kbd>；高亮：<mark>本周补货</mark>；上下标：H<sub>2</sub>O、x<sup>2</sup>。
+[行内链接](https://gohugo.io/ "Hugo 官网")、[站内链接](/about/)、<https://commonmark.org/>。
 
-需要补充说明时可以加脚注[^1]。
+行内 HTML：<kbd>Ctrl</kbd> + <kbd>C</kbd>、H<sub>2</sub>O、x<sup>2</sup>、<mark>高亮文本</mark>。
+```
 
-## 列表
+**加粗**、*斜体*、***粗斜体***、~~删除线~~、`行内代码`。
 
-### 无序列表
+[行内链接](https://gohugo.io/ "Hugo 官网")、[站内链接](/about/)、<https://commonmark.org/>。
 
-- 咖啡豆，深烘，两袋
-- 滤纸，01 号
-  - 加厚款
-  - 普通款
-- 马克杯，不要带字的
+行内 HTML：<kbd>Ctrl</kbd> + <kbd>C</kbd>、H<sub>2</sub>O、x<sup>2</sup>、<mark>高亮文本</mark>。
 
-### 有序列表
+### 1.3 列表
 
-1. 把门口的地垫摆正
-2. 给收银机插上电
-3. 翻开账本，等第一位客人
+列表支持无序、有序、嵌套与任务清单：
 
-### 任务列表
+```markdown
+- 无序列表项
+- 无序列表项
+  - 嵌套列表项
 
-- [x] 挂招牌
-- [ ] 补货
-- [ ] 把货架擦一遍
+1. 有序列表项
+2. 有序列表项
 
-### 定义列表
+- [x] 已完成的任务
+- [ ] 未完成的任务
+```
 
-Hugo
-: 用 Go 写的静态站点生成器，构建速度很快。
+- 无序列表项
+- 无序列表项
+  - 嵌套列表项
 
-Goldmark
-: Hugo 默认的 Markdown 渲染器。
-: 支持表格、脚注、任务列表这些扩展，省得再装一堆插件。
+1. 有序列表项
+2. 有序列表项
 
-## 引用
+- [x] 已完成的任务
+- [ ] 未完成的任务
 
-> 此情可待成追忆，只是当时已惘然。
+### 1.4 引用块
+
+引用块用于摘录或补充说明：
+
+```markdown
+> 一级引用。
 >
-> ——李商隐《锦瑟》
+> > 嵌套引用。
+```
 
-有些句子放在引用块里，比放在正文里更合适。不用解释，让它自己待着。
-
-> 营业时间：**7×24 小时**，全年无休；遇到 `停电`、`断网` 或 [老板跑路](/about/) 除外。
-
-> 今天的进货单：
+> 一级引用。
 >
-> ```text
-> 咖啡豆（深烘）× 2
-> 挂耳滤纸 × 1
-> 马克杯 × 0（仓库还有）
-> ```
+> > 嵌套引用。
 
-## 表格
+### 1.5 表格
 
-先来一张普通的进货价目表：
+表格支持列对齐与行内 Markdown：
 
-| 品名 | 进价 | 售价 | 备注 |
-| :--- | ---: | ---: | :---: |
-| 咖啡豆（深烘） | 68 | 98 | 常备 |
-| 挂耳滤纸 | 12 | 20 | `01` 号 |
-| 马克杯 | 25 | 45 | ~~滞销~~ |
-| 手写标签 | 3 | 5 | 买十送一 |
+```markdown
+| 语法 | 说明 | 示例 |
+| --- | :---: | ---: |
+| 加粗 | 强调重点 | `**文本**` |
+| 斜体 | 表示术语 | `*文本*` |
+| 删除线 | 表示废止 | `~~文本~~` |
+```
 
-### 长表格
+| 语法 | 说明 | 示例 |
+| --- | :---: | ---: |
+| 加粗 | 强调重点 | `**文本**` |
+| 斜体 | 表示术语 | `*文本*` |
+| 删除线 | 表示废止 | `~~文本~~` |
 
-下面这张表故意多列几列，窗口窄的时候可以在表格区域里左右滑动：
+### 1.6 代码块
 
-| 货号 | 品名 | 分类 | 库存 | 进价 | 售价 | 供应商 | 最近补货 | 备注 |
-| :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- | :--- |
-| A-001 | 咖啡豆（深烘） | 饮品 | 12 | 68 | 98 | 城南烘焙 | 2026-02-10 | 常备 |
-| A-002 | 挂耳滤纸 | 耗材 | 40 | 12 | 20 | 城南烘焙 | 2026-02-10 | 01 号 |
-| B-007 | 马克杯 | 周边 | 3 | 25 | 45 | 窑厂直供 | 2026-01-28 | 带字款滞销 |
-| C-013 | 手写标签 | 文具 | 100 | 3 | 5 | 楼下文具店 | 2026-02-09 | 买十送一 |
-| D-021 | 牛皮纸袋 | 包装 | 58 | 1.5 | 2 | 楼下文具店 | 2026-02-09 | 中号 |
-| E-033 | 明信片 | 周边 | 21 | 2 | 5 | 自己印的 | 2026-02-01 | 风景款 |
+围栏代码块标注语言后由 Chroma 高亮，并渲染为带行号与复制按钮的窗口：
 
-## 代码
-
-行内代码：`const answer = 42;`。
+````markdown
+```js
+function greet(name) {
+  console.log(`Hello, ${name}!`);
+}
+```
+````
 
 ```js
 function greet(name) {
-  return `欢迎光临，${name}！`;
+  console.log(`Hello, ${name}!`);
+}
+```
+
+代码块超过 12 行时默认收起，窗口条与代码区底部会出现折叠开关：
+
+```js
+function debounce(fn, delay = 300) {
+  let timer = null;
+
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      fn.apply(this, args);
+    }, delay);
+  };
 }
 
-console.log(greet('第一位客人'));
+const onResize = debounce(() => {
+  const width = window.innerWidth;
+  console.log(`viewport: ${width}px`);
+}, 200);
+
+window.addEventListener('resize', onResize);
 ```
 
-```bash
-hugo --minify
-hugo server -D
-```
-
-没有语法高亮的纯文本代码块长这样：
-
-```text
-2026-02-10  开张
-2026-12-01  补记
-```
-
-下面这行订单数据很长，默认横向滚动；点窗口条右侧的换行按钮，可以切换自动折行：
+单行内容超出正文列宽时，窗口条右侧会出现自动换行开关；开启后隐藏行号并折行显示：
 
 ```json
-{"order_id":"A-20260210-001","customer":"第一位客人","items":[{"sku":"A-001","name":"咖啡豆（深烘）","qty":2,"price":98},{"sku":"A-002","name":"挂耳滤纸","qty":1,"price":20},{"sku":"B-007","name":"马克杯","qty":0,"price":45}],"total":216,"paid":true,"note":"糖不要，奶也不要，谢谢。"}
+{"name":"inaline-theme","version":"1.0.0","description":"A Hugo theme for personal blogs, featuring Markdown rendering, GFM alerts, tabs, Bilibili embeds, search, Swup transitions, and Waline comments.","author":{"name":"Inaline","url":"https://inaline.net"},"license":"MIT","keywords":["hugo","theme","blog","markdown","gfm","search","swup","waline"],"repository":{"type":"git","url":"https://github.com/Inaline/inaline-blog-hugo.git"}}
 ```
 
-下面这段 Go 代码超过 12 行，默认会折叠；点窗口条右侧的展开按钮就能看全：
+### 1.7 链接与图片
 
-```go
-package main
+链接与图片都使用行内语法；图片可点击放大：
 
-import (
-	"encoding/json"
-	"log"
-	"net/http"
-	"sync"
-	"time"
-)
+```markdown
+![山间公路](/images/cover/cover1.jpg "山间公路")
 
-type Item struct {
-	SKU   string  `json:"sku"`
-	Name  string  `json:"name"`
-	Price float64 `json:"price"`
-	Stock int     `json:"stock"`
-}
-
-type Shop struct {
-	mu    sync.RWMutex
-	items map[string]Item
-}
-
-func NewShop() *Shop {
-	return &Shop{items: make(map[string]Item)}
-}
-
-func (s *Shop) Add(item Item) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.items[item.SKU] = item
-}
-
-func (s *Shop) List(w http.ResponseWriter, r *http.Request) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(s.items); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func main() {
-	shop := NewShop()
-	shop.Add(Item{SKU: "A-001", Name: "咖啡豆（深烘）", Price: 98, Stock: 12})
-	shop.Add(Item{SKU: "A-002", Name: "挂耳滤纸", Price: 20, Stock: 40})
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/items", shop.List)
-
-	srv := &http.Server{
-		Addr:              ":8080",
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
-	log.Println("listening on :8080")
-	log.Fatal(srv.ListenAndServe())
-}
+[站内链接](/about/) 与 [外部链接](https://gohugo.io/)。
 ```
-
-## 数学公式
-
-行内公式：$E = mc^2$。
-
-块级公式：
-
-$$
-x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
-$$
-
-$$
-\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
-$$
-
-## 图片
-
-先挂一张山间公路：
 
 ![山间公路](/images/cover/cover1.jpg "山间公路")
 
-换一种写法，把图片地址放到文末的引用定义里：
+[站内链接](/about/) 与 [外部链接](https://gohugo.io/)。
 
-![另一张封面][cover]
+### 1.8 分隔线
 
-[cover]: /images/cover/cover2.jpg "另一张封面"
+分隔线用于切分内容跨度较大的段落：
 
-## 转义与实体
-
-转义字符：\*不是斜体\*，\_不是强调\_，\# 不是标题。
-
-实体引用：&copy; &amp; &lt; &gt; &quot;。
-
-## 分隔线
-
-上面是一段文字。
+```markdown
+---
+```
 
 ---
 
-下面是一条分隔线。
+### 1.9 数学公式
 
-[^1]: 脚注内容可以放**强调**、`行内代码`和[链接](https://gohugo.io/)。
+主题在构建阶段把 `$...$` 与 `$$...$$` 渲染为 MathML，不依赖前端脚本：
+
+```markdown
+行内公式：$E = mc^2$
+
+$$
+\int_{-\infty}^{+\infty} e^{-x^2} \, dx = \sqrt{\pi}
+$$
+```
+
+行内公式：$E = mc^2$
+
+$$
+\int_{-\infty}^{+\infty} e^{-x^2} \, dx = \sqrt{\pi}
+$$
+
+### 1.10 GFM Alerts（提示块）
+
+GFM Alerts 在引用块首行写类型标记，支持五种类型与自定义标题：
+
+```markdown
+> [!NOTE]
+> 备注：补充说明与背景信息。
+
+> [!TIP]
+> 提示：更省事的做法或经验。
+
+> [!IMPORTANT]
+> 重要：读者必须知道的关键信息。
+
+> [!WARNING]
+> 警告：需要立刻留意的风险。
+
+> [!CAUTION]
+> 危险：可能导致数据丢失或破坏性后果的操作。
+
+> [!TIP] 自定义标题
+> 标记后同一行可以写自定义标题。
+```
+
+> [!NOTE]
+> 备注：补充说明与背景信息。
+
+> [!TIP]
+> 提示：更省事的做法或经验。
+
+> [!IMPORTANT]
+> 重要：读者必须知道的关键信息。
+
+> [!WARNING]
+> 警告：需要立刻留意的风险。
+
+> [!CAUTION]
+> 危险：可能导致数据丢失或破坏性后果的操作。
+
+> [!TIP] 自定义标题
+> 标记后同一行可以写自定义标题。
+
+GFM Alerts 与第 2.3 节的 `notice` 短代码共用同一套样式，可按写作场景任选其一。
+
+## 2. 主题短代码
+
+主题提供 `bilibili`、`tabs`、`notice` 三个内容短代码。每节以四个标签页组织：标签语法、配置参数、示例代码与渲染演示；渲染演示与示例代码一一对应。
+
+### 2.1 Bilibili 视频嵌入
+
+{{< tabs label="Bilibili 视频嵌入用法" >}}
+{{< tab name="标签语法" icon="fa-solid fa-code" >}}
+#### 2.1.1 标签语法
+
+`bilibili` 是自闭合短代码，参数使用命名形式。`bvid` 与 `aid` 必须提供其中一个；同时提供时以 `bvid` 为准。
+
+```markdown
+{{</* bilibili bvid="BV1oK411q7mp" */>}}
+{{</* bilibili aid="170001" */>}}
+```
+{{< /tab >}}
+{{< tab name="配置参数" icon="fa-solid fa-sliders" >}}
+#### 2.1.2 配置参数
+
+| 参数 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `bvid` | 二选一 | — | B 站 BV 号，例如 `BV1oK411q7mp` |
+| `aid` | 二选一 | — | B 站 av 号；与 `bvid` 同时填写时以 `bvid` 为准 |
+| `page` | 否 | `1` | 合集或分 P 视频的集数 |
+| `autoplay` | 否 | `0` | 填 `1` 时尝试自动播放，是否生效取决于浏览器策略 |
+| `danmaku` | 否 | `1` | 填 `0` 时默认关闭弹幕 |
+| `high_quality` | 否 | `1` | 填 `0` 时请求普通画质 |
+| `title` | 否 | `Bilibili 视频` | iframe 的无障碍名称，建议填写具体视频标题 |
+
+`bvid` 与 `aid` 都未填写时，构建会直接报错并终止，避免正文中出现空播放器。
+{{< /tab >}}
+{{< tab name="示例代码" icon="fa-solid fa-file-code" >}}
+#### 2.1.3 示例代码
+
+```markdown
+{{</* bilibili bvid="BV1oK411q7mp" title="坂本龍一《Merry Christmas Mr. Lawrence》现场版" */>}}
+```
+{{< /tab >}}
+{{< tab name="渲染演示" icon="fa-solid fa-play" >}}
+#### 2.1.4 渲染演示
+
+{{< bilibili bvid="BV1oK411q7mp" title="坂本龍一《Merry Christmas Mr. Lawrence》现场版" >}}
+{{< /tab >}}
+{{< /tabs >}}
+
+### 2.2 Tabs 标签页
+
+{{< tabs label="标签页用法" >}}
+{{< tab name="标签语法" icon="fa-solid fa-code" >}}
+#### 2.2.1 标签语法
+
+`tabs` 是容器短代码，内部放置一个或多个 `tab` 子短代码；`tab` 为成对标签，`name` 必填。面板内容按 Markdown 渲染，也可以继续嵌套其他短代码。
+
+```markdown
+{{</* tabs */>}}
+{{</* tab name="标签一" */>}}
+面板内容。
+{{</* /tab */>}}
+{{</* /tabs */>}}
+```
+
+嵌套使用时，请为内层 `tabs` 显式设置唯一的 `id`，避免自动序号在面板渲染中重复。
+{{< /tab >}}
+{{< tab name="配置参数" icon="fa-solid fa-sliders" >}}
+#### 2.2.2 配置参数
+
+| 短代码 | 参数 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `tabs` | `label` | 否 | `标签页` | 导航区的无障碍名称 |
+| `tabs` | `id` | 否 | `tabs-<序号>` | 根元素 id 与面板 id 前缀；嵌套使用时请显式设置唯一值 |
+| `tab` | `name` | 是 | — | 标签文字；也支持写成第一个位置参数 |
+| `tab` | `icon` | 否 | — | Font Awesome 图标类名，例如 `fa-solid fa-code` |
+
+面板内的标题不进入文章目录；禁用 JavaScript 时导航条隐藏，所有面板按顺序展开。
+{{< /tab >}}
+{{< tab name="示例代码" icon="fa-solid fa-file-code" >}}
+#### 2.2.3 示例代码
+
+```markdown
+{{</* tabs id="tabs-syntax-demo" label="渲染示例" */>}}
+{{</* tab name="基本用法" */>}}
+标签页用于在同一区域切换多份内容，适合拆分配置说明、示例与演示。
+{{</* /tab */>}}
+{{</* tab name="图标" icon="fa-solid fa-code" */>}}
+`icon` 参数为标签文字添加 Font Awesome 图标。
+{{</* /tab */>}}
+{{</* /tabs */>}}
+```
+{{< /tab >}}
+{{< tab name="渲染演示" icon="fa-solid fa-play" >}}
+#### 2.2.4 渲染演示
+
+{{< tabs id="tabs-syntax-demo" label="渲染示例" >}}
+{{< tab name="基本用法" >}}
+标签页用于在同一区域切换多份内容，适合拆分配置说明、示例与演示。
+{{< /tab >}}
+{{< tab name="图标" icon="fa-solid fa-code" >}}
+`icon` 参数为标签文字添加 Font Awesome 图标。
+{{< /tab >}}
+{{< /tabs >}}
+{{< /tab >}}
+{{< /tabs >}}
+
+### 2.3 Notice 提示块
+
+{{< tabs label="提示块用法" >}}
+{{< tab name="标签语法" icon="fa-solid fa-code" >}}
+#### 2.3.1 标签语法
+
+`notice` 为成对短代码，类型既可以写成第一个位置参数，也可以写成 `type`。正文按 Markdown 渲染，可以嵌套列表、代码块与其他短代码。
+
+```markdown
+{{</* notice tip */>}}
+提示内容。
+{{</* /notice */>}}
+```
+
+同一外观也可以由 GFM Alerts 触发，语法见第 1.10 节。
+{{< /tab >}}
+{{< tab name="配置参数" icon="fa-solid fa-sliders" >}}
+#### 2.3.2 配置参数
+
+| 参数 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `type` | 否 | `note` | `note` / `tip` / `important` / `warning` / `caution`；也可以写成第一个位置参数 |
+| `title` | 否 | 类型中文名 | 标题文字，支持行内 Markdown；显式写 `title=""` 可隐藏标题行 |
+| `icon` | 否 | 类型默认图标 | 自定义图标，填写完整的 Font Awesome 类名，例如 `fa-solid fa-rocket` |
+
+类型未知时构建会告警并回退为 `note`；提示块不依赖 JavaScript。
+{{< /tab >}}
+{{< tab name="示例代码" icon="fa-solid fa-file-code" >}}
+#### 2.3.3 示例代码
+
+```markdown
+{{</* notice type="tip" title="写作提示" icon="fa-solid fa-pen-nib" */>}}
+短代码正文按 Markdown 渲染，可以包含列表、代码块与其他短代码。
+{{</* /notice */>}}
+```
+{{< /tab >}}
+{{< tab name="渲染演示" icon="fa-solid fa-play" >}}
+#### 2.3.4 渲染演示
+
+{{< notice type="tip" title="写作提示" icon="fa-solid fa-pen-nib" >}}
+短代码正文按 Markdown 渲染，可以包含列表、代码块与其他短代码。
+{{< /notice >}}
+{{< /tab >}}
+{{< /tabs >}}
+
+---
+
+本文档会随主题新增的 Markdown 扩展与短代码持续补充。写作时可直接复制本文中的语法片段，并按需替换参数与内容。
