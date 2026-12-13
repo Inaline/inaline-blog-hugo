@@ -1,7 +1,7 @@
 ---
 title: "友链"
 date: 2026-10-04T00:00:00+08:00
-lastmod: 2026-12-05T16:43:00+08:00
+lastmod: 2026-12-13T16:22:41+08:00
 draft: false
 type: custom
 layout: plain
@@ -82,13 +82,13 @@ description: "凌栖の杂货铺的友链页与申请说明。"
   desc: 分享个人学习，项目，及一些教程
   avatar: https://blog.liseezn.top/logo.webp
   cover: images/links/blog-liseezn-top.jpg
+- name: 石猫博客
+  url: https://imshimao.com
+  desc: 一只石头做的猫
+  avatar: https://img.cdn1.vip/i/6a811517810a6_1786844439.jpg
+  cover: images/links/imshimao-com.png
 
 # —— 待确认，暂不展示 ——
-# 石猫博客：首页跳转到 blog.imshimao.com，当前网络加载不出 CSS，待重新截图。
-# - name: 石猫博客
-#   url: https://imshimao.com
-#   desc: 一只石头做的猫
-#
 # Weiwei's blog：https://www.lov3u.top 的 TLS 证书异常，待询问朋友后启用。
 # - name: Weiwei's blog
 #   url: https://www.lov3u.top
