@@ -1,0 +1,52 @@
+{{- /*
+  提示块（DESIGN.md §9.9）
+
+  notice 短代码与 GFM Alerts 渲染钩子共用这一段模板，保证两种写法的
+  结构与视觉完全一致。五种类型对应 GitHub 的 Alerts：
+  note / tip / important / warning / caution。
+
+  参数（dict）：
+    type   —— 类型，大小写不敏感，默认 note；未知类型告警后回退为 note
+    title  —— 标题；不传则用类型的中文名，传空字符串则隐藏标题行
+    icon   —— 自定义图标，完整的 Font Awesome 类名；不传则用类型默认图标
+    body   —— 已渲染的正文 HTML（template.HTML）
+    page   —— 出错时用于告警的页面地址
+
+  标题允许内联 HTML（GFM 自定义标题由渲染钩子从 Markdown 行内语法提取），
+  因此按 safeHTML 输出；正文由调用方保证来源可信。
+*/ -}}
+{{- $type := .type | default "note" | lower -}}
+{{- $types := dict
+  "note" (dict "label" "备注" "icon" "fa-solid fa-circle-info")
+  "tip" (dict "label" "提示" "icon" "fa-solid fa-lightbulb")
+  "important" (dict "label" "重要" "icon" "fa-solid fa-circle-exclamation")
+  "warning" (dict "label" "警告" "icon" "fa-solid fa-triangle-exclamation")
+  "caution" (dict "label" "危险" "icon" "fa-solid fa-circle-xmark")
+-}}
+{{- $meta := index $types $type -}}
+{{- if not $meta -}}
+  {{- warnf "notice: %s 使用了未知的类型 %q，已回退为 note" (.page | default "未知页面") $type -}}
+  {{- $type = "note" -}}
+  {{- $meta = index $types "note" -}}
+{{- end -}}
+{{- $title := $meta.label -}}
+{{- if isset . "title" -}}
+  {{- $title = .title -}}
+{{- end -}}
+{{- $icon := $meta.icon -}}
+{{- with .icon -}}
+  {{- $icon = . -}}
+{{- end -}}
+<div class="md-notice md-notice--{{ $type }}" role="note">
+  {{- with $title }}
+  <p class="md-notice-title">
+    <i class="{{ $icon }}" aria-hidden="true"></i>
+    <span>{{ . | safeHTML }}</span>
+  </p>
+  {{- end }}
+  {{- with .body }}
+  <div class="md-notice-body">
+    {{- . -}}
+  </div>
+  {{- end }}
+</div>

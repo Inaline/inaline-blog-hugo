@@ -59,7 +59,7 @@
 
 ### 3.1 品牌色与固定色
 
-以下令牌以 `:root` 为基准；除下方注明的四个暗色微调外，不随主题翻色：
+以下令牌以 `:root` 为基准；除下方注明的暗色微调外，不随主题翻色：
 
 ```scss
 --color-primary:        #FA5D19;                  // 主题色
@@ -82,6 +82,14 @@
 --color-quote-bg-1: rgba(250, 93, 25, .10);  // 一级
 --color-quote-bg-2: rgba(250, 93, 25, .12);  // 二级
 --color-quote-bg-3: rgba(250, 93, 25, .14);  // 三级及更深
+
+// 提示块（§9.9）：五种 GFM Alert 类型，各一组强调色 + 淡底。
+// 亮暗主题共用这一组明亮取值，不随主题翻色
+--notice-note-accent:      #60A5FA;  --notice-note-bg:      rgba(96, 165, 250, .10);
+--notice-tip-accent:       #34D399;  --notice-tip-bg:       rgba(52, 211, 153, .10);
+--notice-important-accent: #A78BFA;  --notice-important-bg: rgba(167, 139, 250, .10);
+--notice-warning-accent:   #FBBF24;  --notice-warning-bg:   rgba(251, 191, 36, .10);
+--notice-caution-accent:   #F87171;  --notice-caution-bg:   rgba(248, 113, 113, .10);
 
 --color-on-primary:     #FFFFFF;                  // 主题色实心填充上的前景色
 --color-over-hero:      #FFFFFF;                  // 封面图之上的前景色
@@ -109,9 +117,11 @@
 --moments-cover-scrim-bottom: rgba(0, 0, 0, .42); // 动态封面底部压暗（姓名 / 签名）
 ```
 
-> 暗色的四个微调在 `dark-tokens` 覆写：`--color-primary-hover: #FF7A3D`、
+> 暗色微调在 `dark-tokens` 覆写：`--color-primary-hover: #FF7A3D`、
 > `--color-primary-soft: rgba(250,93,25,.12)`、`--color-hr-line: rgba(250,93,25,.42)`、
-> `--color-quote-text: #B6B1AA`。主题色、标题星色、点赞红、引用底色与代码窗口的 JetBrains 配色不翻。
+> `--color-quote-text: #B6B1AA`。提示块的 `--notice-*-accent` / `--notice-*-bg` 亮暗共用、
+> 不随主题翻色（取明亮一档，避免亮色模式下颜色过深，§9.9）。主题色、标题星色、点赞红、
+> 引用底色与代码窗口的 JetBrains 配色同样不翻。
 
 社交图标品牌色（同样只在 `:root` 定义）：
 
@@ -1186,7 +1196,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 所有 Markdown 内容的排版集中在 `assets/css/_markdown.scss`，由内容容器上的 `.markdown` 类启用：
 文章正文（`layouts/posts/page.html`）、自定义页（`layouts/custom/hero.html` / `plain.html`）、普通页面（`layouts/page.html`）、分区页内容（`layouts/section.html`）。
 容器自身的卡片、宽度与栅格仍归 `_article.scss` / `_post.scss`，本文件只处理内容元素。
-代码高亮配色单独放在 `_chroma.scss`（亮 / 暗分发）、`_chroma-light.scss`、`_chroma-dark.scss`；视频嵌入单独放在 `_embed.scss`（§9.7），标签页组件单独放在 `_tabs.scss`（§9.8）。
+代码高亮配色单独放在 `_chroma.scss`（亮 / 暗分发）、`_chroma-light.scss`、`_chroma-dark.scss`；视频嵌入单独放在 `_embed.scss`（§9.7），标签页组件单独放在 `_tabs.scss`（§9.8），提示块单独放在 `_notice.scss`（§9.9）。
 
 ### 9.1 作用域与基础
 
@@ -1230,7 +1240,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | --- | --- |
 | 列表 | `padding-left: 1.6em`；条目间 `.25em`；`::marker` 主题色，序号等宽 |
 | 任务列表 | `li:has(> input[type="checkbox"])` 去圆点；checkbox `accent-color: --color-primary` |
-| 引用 | 左侧 3px 主题色竖线（各层级同色）、`--color-quote-bg-1` 淡底、右侧两角 `--radius-md`（竖线所在的左上 / 左下保持直角，竖线不会被圆角吃掉），文字用 `--color-quote-text`（亮色 `#6A737D`，暗色 `#B6B1AA`）；嵌套引用竖线不变，底色按层级换 `--color-quote-bg-2` / `--color-quote-bg-3`，由浅到深；`render-blockquote.html` 在内容前铺一枚开引号（复用 `icon.html` 的 `quote` SVG，`1.5rem`，主题色 @ `opacity: .35`，绝对定位在左上角，上内边距为它留位） |
+| 引用 | 左侧 3px 主题色竖线（各层级同色）、`--color-quote-bg-1` 淡底、右侧两角 `--radius-md`（竖线所在的左上 / 左下保持直角，竖线不会被圆角吃掉），文字用 `--color-quote-text`（亮色 `#6A737D`，暗色 `#B6B1AA`）；嵌套引用竖线不变，底色按层级换 `--color-quote-bg-2` / `--color-quote-bg-3`，由浅到深；`render-blockquote.html` 在内容前铺一枚开引号（复用 `icon.html` 的 `quote` SVG，`1.5rem`，主题色 @ `opacity: .35`，绝对定位在左上角，上内边距为它留位）。Hugo 把首行 `[!NOTE]` 等识别为 alert 时（`.Type` 为 `alert`），改由提示块渲染（§9.9），不再输出开引号 |
 | 行内代码 | `--font-mono`、`--color-surface` 底、1px 描边、`--radius-sm` |
 | 代码块 | 由 `render-codeblock.html` 包成 macOS 代码窗口（见下节）；Chroma 只输出类名（`noClasses: false`、`lineNos: true`），配色见 `_chroma.scss` |
 | 表格 | 渲染钩子 `render-table.html` 包一层 `.table-scroll`：表格 `width: 100%` 与父级同宽，内容超宽时由包装层横向滚动；包装层 1px `--color-border` 描边 + `--radius-md` 圆角，表头 / 行底色与滚动内容一起被圆角裁切；`.9375rem / 1.6`；单元格下边框、表头 `--color-bg` 底 + 加粗 + 不换行（与正文行区分；用 `--color-bg`，亮暗两套主题下都与 elevated 保持明度差）；默认不做斑马纹，鼠标移入行铺原来斑马纹那一档 `--color-bg` 浅底；`caption` 左对齐 muted 小字 |
@@ -1297,6 +1307,21 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 样式 | 导航条铺 `--color-surface` + 底边描边，标签为 `--font-ui`；选中 / 悬停项转主题色，下划线为 2px 圆角条、宽度过渡（与 §6.3 导航同款）；面板内边距 `--space-5`，首尾块外边距归零；窄屏导航横向滚动、面板收到 `--space-4` |
 | 降级 | 无 JS 时导航条保持 `hidden`，所有面板连同小标题按顺序展开（虚线分隔），内容不丢；打印隐藏导航条并展开全部面板；`prefers-reduced-motion` 下取消下划线过渡 |
 | 目录 | 面板内的标题由 `markdownify` 渲染，不进入文章目录；面板首尾块的上下外边距由面板内边距接管 |
+
+### 9.9 提示块（notice 短代码与 GFM Alerts）✅
+
+由 `partials/notice.html` 统一输出，`layouts/shortcodes/notice.html` 与 `layouts/_markup/render-blockquote.html` 只是两条入口；样式见 `_notice.scss`。
+
+| 项 | 规格 |
+| --- | --- |
+| 入口 | 短代码 `{{< notice >}}…{{< /notice >}}`；或 Markdown 引用块首行写 `> [!NOTE]` 等 GFM Alerts（Hugo 内置 alert 解析，兼容 GitHub / Obsidian / Typora），扩展语法可在标记后加 `+` / `-`，当前不处理折叠 |
+| 类型 | `note` / `tip` / `important` / `warning` / `caution`；默认 `note`，未知类型构建告警并回退 `note`；短代码可用 `type` 参数或第一个位置参数 |
+| 标题 | 短代码 `title` 参数；GFM 写法在标记后同一行写标题（`> [!TIP] 自定义标题`），支持行内 Markdown。缺省用类型中文名（备注 / 提示 / 重要 / 警告 / 危险）；短代码 `title=""` 隐藏标题行 |
+| 图标 | 短代码 `icon` 参数，填完整的 Font Awesome 类名（如 `fa-solid fa-rocket`、`fa-brands fa-node-js`）；缺省按类型取 `fa-solid` 的 info / bulb / circle-exclamation / triangle-exclamation / circle-xmark |
+| 结构 | `.md-notice.md-notice--<type>`（`role="note"`）→ 可选 `.md-notice-title`（图标 + 标题）+ `.md-notice-body` |
+| 样式 | 与引用块同骨架：左侧 3px 类型强调色竖线、右侧 `--radius-md` 圆角、类型淡底；标题与图标取强调色，正文仍用 `--color-text`；强调色 / 淡底由 `--notice-<type>-accent` / `--notice-<type>-bg` 提供，亮暗共用一套（§3.1） |
+| 内容 | 短代码正文走 `markdownify`，可嵌套其他短代码；GFM 写法直接输出 Hugo 剥离标记行后的 `.Text`；首尾块外边距归零，块级元素沿用 `.markdown` 排版 |
+| 降级 | 不依赖 JavaScript；打印时 `break-inside: avoid`；扩展语法的折叠标记不生效，内容始终展开 |
 
 ---
 

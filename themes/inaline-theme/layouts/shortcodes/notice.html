@@ -1,0 +1,38 @@
+{{/*
+  提示块（DESIGN.md §9.9）
+
+  用法：
+    {{< notice >}}正文{{< /notice >}}
+    {{< notice tip >}}正文{{< /notice >}}
+    {{< notice type="warning" title="部署前检查" >}}正文{{< /notice >}}
+    {{< notice type="tip" icon="fa-solid fa-rocket" >}}正文{{< /notice >}}
+
+  参数：
+    type   类型，note / tip / important / warning / caution，默认 note；
+           也可以写成第一个位置参数
+    title  标题，覆盖类型的中文名；显式写成 title="" 可隐藏标题行
+    icon   自定义图标，完整的 Font Awesome 类名（如 fa-solid fa-rocket）；
+           不写则用类型默认图标
+
+  正文按 Markdown 渲染（markdownify），可以继续嵌套其他短代码。
+  同一套外观也由 render-blockquote.html 提供给 GFM Alerts（> [!NOTE]）。
+*/}}
+
+{{- $type := .Get "type" -}}
+{{- if not $type -}}
+  {{- $type = .Get 0 -}}
+{{- end -}}
+{{- $title := .Get "title" -}}
+{{- $body := .Inner | markdownify -}}
+{{- $args := dict
+  "type" $type
+  "body" $body
+  "page" .Page.RelPermalink
+-}}
+{{- if ne $title nil -}}
+  {{- $args = merge $args (dict "title" $title) -}}
+{{- end -}}
+{{- with .Get "icon" -}}
+  {{- $args = merge $args (dict "icon" .) -}}
+{{- end -}}
+{{- partial "notice.html" $args -}}
