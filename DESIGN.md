@@ -334,6 +334,8 @@ themes/inaline-theme/
         ├── search-hero.html       # 搜索页顶部大图与搜索框（§7.15）
         ├── nav-item.html          # 菜单项递归渲染（§6.5）
         ├── icon.html              # 主题自绘 SVG 图标（引号 + CC + 社交品牌）
+        ├── code-window.html       # 代码窗口外壳：窗口条 / 代码区 / 折叠（§9.4）
+        ├── markdown-blocks.html   # 面板 Markdown：先抽出围栏代码块再渲染（§9.8）
         ├── page-background.html   # 整页背景：首页 / 分类 / 标签词条页（§7.1 / §7.12）
         ├── term-hero.html         # 分类 / 标签词条页顶部标题区（§7.12）
         ├── taxonomy-hero.html     # 分类 / 标签索引页顶部大图（§7.12）
@@ -1252,7 +1254,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 
 **代码窗口**
 
-由 `layouts/_markup/render-codeblock.html` 把 `.highlight` 包进 `.code-window`：窗口条 → 代码区 → 折叠开关。
+由 `layouts/_markup/render-codeblock.html` 调用 `partials/code-window.html` 把 `.highlight` 包进 `.code-window`：窗口条 → 代码区 → 折叠开关；面板内抽出的代码块复用同一外壳（§9.8）。
 
 | 项 | 规格 |
 | --- | --- |
@@ -1304,6 +1306,8 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 生成 | 子短代码先把面板数据登记到父短代码的 `.Store`；父模板在全部子模板渲染完后按序号排序，生成单一的 `role="tablist"` 与 `.Inner` 面板 |
 | 结构 | 根 `.tabs[data-tabs]` → `.tabs-nav[role="tablist"]`（按钮 `role="tab"` + `aria-selected` + 轮换 `tabindex`）+ `.tabs-panels`（`.tabs-panel[role="tabpanel"]`，首项 `is-active`） |
 | 交互 | `tabs.js` 以页面模块注册；JS 就绪后给根元素加 `data-tabs-ready`、露出导航条，并用 `hidden` 收起非当前面板，默认激活第一个；点击与 ← / → / Home / End 由 `document` 级委托处理，`tabindex` 与 `aria-selected` 同步 |
+| 嵌套 | 面板内可再嵌套 `tabs`；内层必须显式设置唯一的 `id`（`markdownify` 内短代码序号会从 0 重算，自动 id 可能重复）。`tabs.js` 按最近的 `[data-tabs]` 根元素划分按钮与面板，外层切换不会影响内层状态 |
+| 代码块 | 面板内的围栏代码块由 `partials/markdown-blocks.html` 在 `markdownify` 前抽出，单独高亮后套用与正文相同的代码窗口；代码示例里的短代码保持字面量，不会被二次解析执行。仅处理三反引号及以上的围栏，面板内不要再嵌套围栏 |
 | 样式 | 导航条铺 `--color-surface` + 底边描边，标签为 `--font-ui`；选中 / 悬停项转主题色，下划线为 2px 圆角条、宽度过渡（与 §6.3 导航同款）；面板内边距 `--space-5`，首尾块外边距归零；窄屏导航横向滚动、面板收到 `--space-4` |
 | 降级 | 无 JS 时导航条保持 `hidden`，所有面板连同小标题按顺序展开（虚线分隔），内容不丢；打印隐藏导航条并展开全部面板；`prefers-reduced-motion` 下取消下划线过渡 |
 | 目录 | 面板内的标题由 `markdownify` 渲染，不进入文章目录；面板首尾块的上下外边距由面板内边距接管 |
