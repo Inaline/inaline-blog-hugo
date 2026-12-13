@@ -18,7 +18,10 @@
   var PANEL_SELECTOR = '[data-tabs-panel]';
 
   function tabsOf(root) {
-    return Array.prototype.slice.call(root.querySelectorAll(TAB_SELECTOR));
+    // 只取属于当前根元素的按钮：嵌套 tabs 时，外层不能误操作内层的按钮与面板
+    return Array.prototype.slice.call(root.querySelectorAll(TAB_SELECTOR)).filter(function (tab) {
+      return tab.closest(ROOT_SELECTOR) === root;
+    });
   }
 
   function panelOf(tab) {
@@ -49,7 +52,10 @@
     if (root.dataset.tabsReady === 'true') return;
 
     var tabs = tabsOf(root);
-    var panels = root.querySelectorAll(PANEL_SELECTOR);
+    // 面板同样只统计当前根元素的，嵌套时内层面板不计入外层的数量判断
+    var panels = Array.prototype.slice.call(root.querySelectorAll(PANEL_SELECTOR)).filter(function (panel) {
+      return panel.closest(ROOT_SELECTOR) === root;
+    });
     if (!tabs.length || !panels.length) return;
 
     root.dataset.tabsReady = 'true';

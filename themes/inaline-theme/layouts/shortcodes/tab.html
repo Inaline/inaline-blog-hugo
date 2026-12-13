@@ -31,10 +31,9 @@
 
 {{- $parent.Store.SetInMap "inalineTabs" (printf "%03d" .Ordinal) (dict "ordinal" .Ordinal "name" $name "icon" $icon "id" $id) -}}
 
-{{- $body := .Inner | markdownify -}}
-{{/* 代码窗口 id 由渲染钩子按 .Ordinal 生成；markdownify 每次从 0 重新计数，
-     会和正文其他代码块撞 id。统一给面板内的 id（含 aria-controls）加前缀 */}}
-{{- $body = replaceRE `code-window-body-(\d+)` (printf "%s-code-window-body-$1" $id) $body -}}
+{{- /* 面板内的围栏代码块在 markdownify 前抽出来单独高亮，避免代码示例被
+       二次解析成真短代码；剩余内容仍按 Markdown 渲染，可嵌套其他短代码（§9.8） */ -}}
+{{- $body := partial "markdown-blocks.html" (dict "inner" .Inner "prefix" $id) -}}
 <div class="tabs-panel{{ if eq .Ordinal 0 }} is-active{{ end }}" id="{{ $id }}-panel" role="tabpanel" aria-labelledby="{{ $id }}-tab" tabindex="0" data-tabs-panel>
   {{/* 无 JS 时用于区分面板的小标题；JS 就绪后由 CSS 隐藏 */}}
   <p class="tabs-panel-label">{{ $name }}</p>

@@ -1,0 +1,34 @@
+{{- /*
+  代码窗口外壳（DESIGN.md §9.4）
+  参数（dict）：
+    id         —— .code-window-body 的 id，按钮 aria-controls 同步使用
+    lang       —— 语言名，空值不输出
+    highlight  —— 已高亮的 HTML（.highlight 块）
+*/ -}}
+<div class="code-window">
+  <div class="code-window-bar">
+    <span class="code-window-left">
+      <span class="code-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      {{- with .lang }}<span class="code-window-lang">{{ . }}</span>{{ end }}
+    </span>
+    <span class="code-window-tools">
+      <button type="button" class="code-window-wrap" aria-label="开启自动换行" aria-pressed="false" hidden>
+        <i class="fa-solid fa-level-down" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="code-window-copy" aria-label="复制代码" hidden>
+        <i class="fa-regular fa-copy" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="code-window-toggle" aria-controls="{{ .id }}" aria-expanded="false" aria-label="展开代码" hidden>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
+    </span>
+  </div>
+  <div class="code-window-body" id="{{ .id }}">
+    {{ .highlight }}
+  </div>
+  <div class="code-window-fold" hidden>
+    <button type="button" class="code-window-fold-btn" aria-controls="{{ .id }}" aria-expanded="false" aria-label="展开代码">
+      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>

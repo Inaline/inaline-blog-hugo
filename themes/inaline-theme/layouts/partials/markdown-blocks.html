@@ -1,0 +1,53 @@
+{{- /*
+  短代码面板内的 Markdown 渲染（DESIGN.md §9.8）
+
+  `tab` / `notice` 的正文都要经过 markdownify。Hugo 在页面解析阶段已经把
+  转义的短代码写法还原成字面量，markdownify 再解析时会把代码示例当成真短代码
+  执行（或在闭合标签上报错）。这里先把围栏代码块抽出来单独高亮，再把剩余
+  内容交给 markdownify，最后把代码窗口放回占位符处：代码示例因此能继续用普通
+  代码段书写，并与正文共用同一套 macOS 代码窗口。
+
+  参数（dict）：
+    inner  —— 原始 Markdown 文本（已由外层短代码拿到 .Inner）
+    prefix —— 代码窗口 id 前缀，调用方保证页面内唯一
+  返回：template.HTML
+*/ -}}
+{{- $inner := .inner -}}
+{{- $prefix := .prefix -}}
+
+{{/* 只处理三反引号及以上的围栏代码块；面板内的代码示例不使用嵌套围栏 */ -}}
+{{- $fenceRE := "(?ms)^(`{3,})[ \\t]*([^\\n]*)\\n(.*?)^`{3,}[ \\t]*$" -}}
+{{- $matches := findRESubmatch $fenceRE $inner -}}
+
+{{- $state := newScratch -}}
+{{- $state.Set "inner" $inner -}}
+{{- $windows := newScratch -}}
+
+{{- range $i, $m := $matches -}}
+  {{- $full := index $m 0 -}}
+  {{- $info := strings.TrimSpace (index $m 2) -}}
+  {{- $code := index $m 3 -}}
+  {{- $lang := "text" -}}
+  {{- with $info -}}
+    {{- $lang = index (split . " ") 0 -}}
+  {{- end -}}
+  {{- $id := printf "%s-code-%d" $prefix $i -}}
+  {{- $highlighted := highlight $code $lang -}}
+  {{- $window := partial "code-window.html" (dict "id" $id "lang" $lang "highlight" $highlighted) -}}
+  {{- $windows.Set (printf "%d" $i) $window -}}
+  {{- $placeholder := printf "<div data-inaline-code=\"%d\"></div>" $i -}}
+  {{- $state.Set "inner" (replace ($state.Get "inner") $full $placeholder 1) -}}
+{{- end -}}
+
+{{- $body := $state.Get "inner" | markdownify -}}
+{{/* markdownify 每次从 0 重算代码窗口序号，会和正文其他代码块撞 id，统一加前缀 */ -}}
+{{- $body = replaceRE `code-window-body-(\d+)` (printf "%s-code-window-body-$1" $prefix) $body -}}
+{{- $state.Set "body" $body -}}
+
+{{- range $i, $m := $matches -}}
+  {{- $placeholder := printf "<div data-inaline-code=\"%d\"></div>" $i -}}
+  {{- $window := $windows.Get (printf "%d" $i) -}}
+  {{- $state.Set "body" (replace ($state.Get "body") $placeholder $window 1) -}}
+{{- end -}}
+
+{{- return ($state.Get "body") -}}
