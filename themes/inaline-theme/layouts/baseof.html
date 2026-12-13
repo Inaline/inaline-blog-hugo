@@ -50,6 +50,10 @@
   {{ $lightbox := resources.Get "js/lightbox.js" | minify | fingerprint }}
   <script src="{{ $lightbox.RelPermalink }}" integrity="{{ $lightbox.Data.Integrity }}" defer></script>
 
+  {{/* 标签页（§9.8）：正文内容组件，注册为页面模块，Swup 换页后自动增强新面板 */}}
+  {{ $tabsJS := resources.Get "js/tabs.js" | minify | fingerprint }}
+  <script src="{{ $tabsJS.RelPermalink }}" integrity="{{ $tabsJS.Data.Integrity }}" defer></script>
+
   {{/* 搜索：Fuse.js（本地 vendor）+ 共享核心 + 浮层开合（§7.15） */}}
   {{ $fuse := resources.Get "js/vendor/fuse.min.js" | fingerprint }}
   <script src="{{ $fuse.RelPermalink }}" integrity="{{ $fuse.Data.Integrity }}" defer></script>

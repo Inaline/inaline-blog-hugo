@@ -1,0 +1,169 @@
+// ---------------------------------------------------------------------------
+// 标签页（DESIGN.md §9.8）
+//
+// 由 shortcodes/tabs.html / tab.html 输出：顶部导航条 + 面板内容。
+// 导航铺 --color-surface，选中项沿用 Header 导航的「主题色文字 + 圆角下划线」；
+// 面板沿用正文排版，只把首尾块的外边距归零。
+// 无 JS 时导航条保持模板里的 hidden，所有面板连同小标签依次展开；
+// tabs.js 给根元素加 data-tabs-ready 后再只显示当前面板。
+// ---------------------------------------------------------------------------
+
+.markdown .tabs {
+  margin: 1.5em 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+// --- 导航条 ----------------------------------------------------------------
+
+.markdown .tabs-nav {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  overflow-x: auto;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  // 标签多时横向滚动，但不显示滚动条，避免压住下划线
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+// 作者样式里的 display: flex 会覆盖 UA 的 [hidden]，必须显式收起
+.markdown .tabs-nav[hidden] {
+  display: none;
+}
+
+.markdown .tabs-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: .9375rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease);
+
+  i { font-size: .875rem; }
+
+  &:hover { color: var(--color-primary); }
+
+  // 选中下划线：与 Header 导航同款，改宽度而不是 scaleX——圆角在动画全程
+  // 保持正圆。左右各留一个内边距，线条与文字宽度对齐
+  &::after {
+    content: "";
+    position: absolute;
+    left: var(--space-4);
+    bottom: 0;
+    width: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--color-primary);
+    transition: width var(--duration-base) var(--ease);
+  }
+
+  &.is-active {
+    color: var(--color-primary);
+
+    &::after { width: calc(100% - var(--space-4) * 2); }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+}
+
+// --- 面板 ------------------------------------------------------------------
+
+.markdown .tabs-panel {
+  padding: var(--space-5);
+
+  // 面板可聚焦（tabpanel 的键盘入口）；描边画在内侧，不撑动布局
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: calc(var(--space-1) * -1);
+  }
+
+  // 首尾块的外边距交给面板内边距。小标题占着第一个子元素的位置，
+  // 真正的内容从第二个子元素开始，两个位置都要归零
+  > :first-child { margin-top: 0; }
+  > .tabs-panel-label + * { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
+}
+
+// JS 收起非当前面板；显式兜底，避免以后改了 display 后 hidden 失效
+.markdown .tabs-panel[hidden] {
+  display: none;
+}
+
+// --- 无 JS 降级 ------------------------------------------------------------
+
+// 面板小标题只在 JS 未接管时出现
+.markdown .tabs-panel-label {
+  display: none;
+}
+
+.markdown .tabs:not([data-tabs-ready]) .tabs-panel-label {
+  display: block;
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+// 所有面板依次展开时，用虚线分隔
+.markdown .tabs:not([data-tabs-ready]) .tabs-panel + .tabs-panel {
+  border-top: 1px dashed var(--color-border);
+}
+
+// --- 响应式 ----------------------------------------------------------------
+
+@media (max-width: 560px) {
+  .markdown .tabs-panel {
+    padding: var(--space-4);
+  }
+}
+
+// --- 打印 ------------------------------------------------------------------
+
+@media print {
+  .markdown .tabs {
+    break-inside: avoid;
+  }
+
+  .markdown .tabs-nav {
+    display: none;
+  }
+
+  // JS 加上的 hidden 在打印时全部展开，并露出面板小标题
+  .markdown .tabs-panel[hidden] {
+    display: block;
+  }
+
+  .markdown .tabs-panel-label {
+    display: block;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 动效降级：必须留在文件末尾（DESIGN.md §2.2）
+// ---------------------------------------------------------------------------
+
+@media (prefers-reduced-motion: reduce) {
+  .markdown .tabs-tab,
+  .markdown .tabs-tab::after {
+    transition: none;
+  }
+}

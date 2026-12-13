@@ -1,0 +1,42 @@
+{{/*
+  标签页内的单个面板（DESIGN.md §9.8）；必须写在 tabs 短代码内。
+
+  参数：
+    name  标签文字，必填；也接受第一个位置参数
+    icon  可选的 Font Awesome 类名
+
+  面板数据登记到父短代码的 Store，由 tabs.html 统一生成导航条；面板内容
+  用 markdownify 渲染，因此可以正常写段落、列表、代码块、表格与其他短代码。
+*/}}
+
+{{- $name := "" -}}
+{{- if .IsNamedParams -}}
+  {{- $name = .Get "name" -}}
+{{- else -}}
+  {{- $name = .Get 0 -}}
+{{- end -}}
+{{- if not $name -}}
+  {{- warnf "tab: %s 有一个面板缺少 name 参数，标签文字回退为「标签」" .Page.RelPermalink -}}
+  {{- $name = "标签" -}}
+{{- end -}}
+{{- $icon := .Get "icon" -}}
+
+{{- $parent := .Parent -}}
+{{- if not $parent -}}
+  {{- errorf "tab: %s 的 tab 短代码必须写在 tabs 短代码内" .Page.RelPermalink -}}
+{{- end -}}
+
+{{- $base := $parent.Get "id" | default (printf "tabs-%d" $parent.Ordinal) -}}
+{{- $id := printf "%s-%d" $base .Ordinal -}}
+
+{{- $parent.Store.SetInMap "inalineTabs" (printf "%03d" .Ordinal) (dict "ordinal" .Ordinal "name" $name "icon" $icon "id" $id) -}}
+
+{{- $body := .Inner | markdownify -}}
+{{/* 代码窗口 id 由渲染钩子按 .Ordinal 生成；markdownify 每次从 0 重新计数，
+     会和正文其他代码块撞 id。统一给面板内的 id（含 aria-controls）加前缀 */}}
+{{- $body = replaceRE `code-window-body-(\d+)` (printf "%s-code-window-body-$1" $id) $body -}}
+<div class="tabs-panel{{ if eq .Ordinal 0 }} is-active{{ end }}" id="{{ $id }}-panel" role="tabpanel" aria-labelledby="{{ $id }}-tab" tabindex="0" data-tabs-panel>
+  {{/* 无 JS 时用于区分面板的小标题；JS 就绪后由 CSS 隐藏 */}}
+  <p class="tabs-panel-label">{{ $name }}</p>
+  {{- $body | safeHTML -}}
+</div>

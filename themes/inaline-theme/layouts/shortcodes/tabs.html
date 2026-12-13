@@ -1,0 +1,48 @@
+{{/*
+  标签页（DESIGN.md §9.8）
+
+  用法：在 tabs 内放一至多个 tab 子短代码，每个 tab 的面板内容按 Markdown
+  渲染，可以继续嵌套其他短代码：
+
+    {{< tabs >}}
+    {{< tab name="标签一" >}}
+    面板内容。
+    {{< /tab >}}
+    {{< tab name="标签二" icon="fa-solid fa-code" >}}
+    面板内容。
+    {{< /tab >}}
+    {{< /tabs >}}
+
+  参数（tabs）：
+    label  导航区的无障碍名称，默认「标签页」
+    id     根元素 id，同时作为各面板 id 的前缀；默认按短代码序号生成
+
+  子短代码先把面板数据登记到父短代码的 Store，等全部子模板渲染完之后，
+  父模板再统一生成导航条；.Inner 里是各面板已经渲染好的 HTML。
+*/}}
+
+{{- $items := slice -}}
+{{- with .Store.Get "inalineTabs" -}}
+  {{- range $key, $item := . -}}
+    {{- $items = $items | append $item -}}
+  {{- end -}}
+  {{- $items = sort $items "ordinal" -}}
+{{- end -}}
+{{- $base := .Get "id" | default (printf "tabs-%d" .Ordinal) -}}
+{{- $label := .Get "label" | default "标签页" -}}
+
+{{- if not $items -}}
+  {{- warnf "tabs: %s 的 tabs 短代码内没有找到 tab 子短代码，未渲染标签页" .Page.RelPermalink -}}
+{{- else -}}
+<div class="tabs" data-tabs id="{{ $base }}">
+  {{/* 无 JS 时导航条保持 hidden，所有面板依次展开（样式见 _tabs.scss） */}}
+  <div class="tabs-nav" role="tablist" aria-label="{{ $label }}" hidden>
+    {{- range $index, $item := $items -}}
+    <button type="button" class="tabs-tab{{ if eq $index 0 }} is-active{{ end }}" id="{{ $item.id }}-tab" role="tab" aria-controls="{{ $item.id }}-panel" aria-selected="{{ if eq $index 0 }}true{{ else }}false{{ end }}" tabindex="{{ if eq $index 0 }}0{{ else }}-1{{ end }}" data-tabs-tab>{{ with $item.icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ end }}<span>{{ $item.name }}</span></button>
+    {{- end -}}
+  </div>
+  <div class="tabs-panels">
+    {{- .Inner -}}
+  </div>
+</div>
+{{- end -}}
