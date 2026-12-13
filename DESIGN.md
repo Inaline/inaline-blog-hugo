@@ -306,6 +306,7 @@ themes/inaline-theme/
     ├── custom/hero.html           # 自定义页 · 带顶部大图（§10）
     ├── custom/plain.html          # 自定义页 · 无顶部大图（§10）
     ├── shortcodes/
+    │   ├── bilibili.html          # B 站视频嵌入（§9.7）
     │   └── friend-links.html      # 友链站点卡片网格（§10）
     └── partials/
         ├── head.html              # meta、Open Graph / Twitter、主题内联脚本、字体、CSS
@@ -1179,7 +1180,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 所有 Markdown 内容的排版集中在 `assets/css/_markdown.scss`，由内容容器上的 `.markdown` 类启用：
 文章正文（`layouts/posts/page.html`）、自定义页（`layouts/custom/hero.html` / `plain.html`）、普通页面（`layouts/page.html`）、分区页内容（`layouts/section.html`）。
 容器自身的卡片、宽度与栅格仍归 `_article.scss` / `_post.scss`，本文件只处理内容元素。
-代码高亮配色单独放在 `_chroma.scss`（亮 / 暗分发）、`_chroma-light.scss`、`_chroma-dark.scss`。
+代码高亮配色单独放在 `_chroma.scss`（亮 / 暗分发）、`_chroma-light.scss`、`_chroma-dark.scss`；视频嵌入单独放在 `_embed.scss`（§9.7）。
 
 ### 9.1 作用域与基础
 
@@ -1263,6 +1264,18 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 启用 | 所有页面自动生效，无需 front matter 开关 |
 | 样式 | 行内 `<math>` 跟随正文；块级输出外层还有一层 `<span class="katex">`，用 `:has(> math[display="block"])` 把它转成块容器；`math[display="block"]` 以 `fit-content` 收缩后居中，上下 `1.5em`，过宽时自身横向滚动，不撑破正文列 |
 | 降级 | 渲染失败时 `warnf` 并在原位置输出原始 LaTeX；页面无 JS 依赖，显示依赖浏览器原生 MathML（Chrome 109+ / Firefox / Safari） |
+
+### 9.7 视频嵌入（bilibili 短代码）✅
+
+由 `layouts/shortcodes/bilibili.html` 输出 `.bilibili-embed`，样式见 `_embed.scss`；播放器使用 B 站官方 `player.html` iframe，不加载主题脚本。
+
+| 项 | 规格 |
+| --- | --- |
+| 用法 | `{{< bilibili bvid="BV…" >}}` 或 `{{< bilibili aid="…" >}}`；`bvid` / `aid` 必填其一，同时出现时优先 `bvid` 并构建告警，都缺失时 `errorf` 终止构建 |
+| 参数 | `page`（默认 `1`）、`autoplay`（`0`）、`danmaku`（`1`）、`high_quality`（`1`）取 `0` / `1`；`title` 覆盖 iframe 的无障碍名称（默认「Bilibili 视频」） |
+| 来源 | iframe 指向 `https://player.bilibili.com/player.html`，协议固定为 https；`loading="lazy"`、`allowfullscreen`、`allow="autoplay; fullscreen; picture-in-picture"` |
+| 容器 | `.markdown .bilibili-embed`：`aspect-ratio: 16 / 9` + `overflow: hidden`，1px `--color-border` 描边 + `--radius-md` 圆角，上下 `1.5em`；iframe `position: absolute; inset: 0` 填满，窄屏等比缩小，不给正文列添横向滚动 |
+| 降级 | 不依赖 JS；B 站不可达时只留空容器与描边，不影响正文其余内容；`autoplay=1` 是否生效取决于浏览器自动播放策略 |
 
 ---
 
