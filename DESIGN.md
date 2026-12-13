@@ -107,8 +107,8 @@
 --lightbox-fg:          #FFFFFF;                  // 预览按钮 / 缩放比例
 --lightbox-fg-muted:    rgba(255, 255, 255, .62); // 预览图注
 --lightbox-toolbar-bg:  rgba(255, 255, 255, .14); // 预览工具栏玻璃：亮色叠白偏亮，暗色加深（暗色在 dark-tokens 覆写）
---badge-bg:             #FFFFFF;                  // 置顶角标底色
---badge-fg:             #1F2328;                  // 置顶角标字色
+--badge-bg:             #FFFFFF;                  // 置顶角标底色（暗色覆写 #262626）
+--badge-fg:             #1F2328;                  // 置顶角标字色（暗色覆写 #E9E6E2）
 --code-dot-red:         #FF5F57;                  // 代码窗口交通灯（§9.4）
 --code-dot-yellow:      #FEBC2E;
 --code-dot-green:       #28C840;
@@ -131,9 +131,10 @@
 ```
 
 > `--brand-github` 是唯一例外：近黑色在暗色卡片上会消失，暗色下翻为 `#FFFFFF`。
-> 压在照片 / 深色上的色块（`--color-over-hero*`、`--post-hero-*`、`--footer-scrim`、`--badge-*`、`--glow-name`、`--moments-cover-scrim-*`）
+> 压在照片 / 深色上的色块（`--color-over-hero*`、`--post-hero-*`、`--footer-scrim`、`--glow-name`、`--moments-cover-scrim-*`）
 > 不跟主题翻色——它们坐在图片上，与页面底色无关。
 > `--lightbox-toolbar-bg` 是图片预览里的例外：按主题翻色，亮色叠白偏亮、暗色加深（§5.4）。
+> `--badge-*` 同样按主题翻色：亮色白底深字，暗色深底浅字（§7.7）。
 
 ### 3.2 中性色与代码窗口
 
@@ -261,7 +262,8 @@ themes/inaline-theme/
 │   │   ├── _embed.scss            # 视频嵌入（§9.7）
 │   │   ├── _tabs.scss             # 标签页组件（§9.8）
 │   │   ├── _term.scss             # 分类 / 标签词条页标题区 + 索引页标签卡（§7.12）
-│   │   ├── _archive.scss          # 归档页：顶部大图 + 时间线（索引页复用大图，§7.12 / §7.13）
+│   │   ├── _archive.scss          # 归档页：顶部大图 + 卡片内时间线（索引页复用大图，§7.12 / §7.13）
+│   │   ├── _heatmap.scss          # 归档页发布热力图：卡片 / 月份行 / 格子与图例（§7.13）
 │   │   ├── _moments.scss          # 动态页：封面卡 + 动态流 + 详情评论卡（§7.14）
 │   │   ├── _article.scss          # 文章页 / 自定义 hero 页：顶部大图 / 标题区 / 正文两栏 / 信息卡（§8 / §10）
 │   │   ├── _custom.scss           # 自定义 plain 页的外层正文卡（§10）
@@ -295,7 +297,8 @@ themes/inaline-theme/
 │   │   ├── pages/home.js          # 首页：一言打字机 + 背景切换 + 轮播图（含触屏横向滑动）；全局加载、注册表驱动
 │   │   ├── pages/post.js          # 文章页 / 自定义 hero 页：目录高亮 / 折叠 / 阅读进度（§8.5 / §10）；全局加载、注册表驱动
 │   │   ├── pages/moments.js       # 动态列表：有评论的动态展示前 5 条预览（§7.14）；Waline 可用时全局加载
-│   │   └── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）；全局加载、注册表驱动
+│   │   ├── pages/search.js        # 搜索页：q 状态 / 300ms 防抖 / 前端分页（§7.15）；全局加载、注册表驱动
+│   │   └── pages/archives.js      # 归档页：窄屏热力图滚到最右（§7.13）；全局加载、注册表驱动
 │   ├── images/cover/              # cover1–3.jpg，Hero 背景与卡片兜底同池
 │   ├── images/404.svg             # 404 页面配图（§7.16）
 │   └── fonts/
@@ -312,7 +315,7 @@ themes/inaline-theme/
     ├── _markup/render-table.html      # 表格外层滚动容器（§9.4）
     ├── _markup/render-passthrough.html # 数学公式构建时渲染（§9.6）
     ├── posts/page.html            # 文章页（§8，覆盖通用 page.html）
-    ├── archives/section.html      # 归档页：顶部大图 + 时间线（§7.13）
+    ├── archives/section.html      # 归档页：顶部大图 + 卡片内时间线（§7.13）
     ├── search/section.html        # 搜索页：大图 + 搜索框 + 两栏结果 / 分页（§7.15）
     ├── moments/section.html       # 动态列表：封面卡 + 动态流（§7.14）
     ├── moments/page.html          # 动态详情：单条动态 + 评论区（§7.14）
@@ -340,6 +343,7 @@ themes/inaline-theme/
         ├── term-hero.html         # 分类 / 标签词条页顶部标题区（§7.12）
         ├── taxonomy-hero.html     # 分类 / 标签索引页顶部大图（§7.12）
         ├── archive-hero.html      # 归档页顶部大图与统计（§7.13）
+        ├── post-heatmap.html      # 归档页发布热力图：最近 53 周 × 7 天的发布密度（§7.13）
         ├── moments-cover.html     # 动态页封面：封面图 + 博主信息 + 头像（§7.14）
         ├── moment-item.html       # 单条动态：头像 / 正文 / 配图 / 日期与操作（§7.14）
         ├── author-avatar.html     # 博主头像解析：侧栏 / 动态共用（§7.8 / §7.14）
@@ -685,7 +689,7 @@ menu:
 | 滚动锁 | `body.is-menu-open { overflow: hidden; }`；抽屉头（博主信息 + 选项卡）固定，只有列表区滚动，`overscroll-behavior: contain` |
 | 内容 | 博主信息（复用 `sidebar-profile.html`，在抽屉里去掉卡片底色 / 阴影 / 圆角，只留底部分隔线）+「页面 / 分类」选项卡；标签、最新文章、近期评论暂不进入抽屉，留给后续移动端两栏合一方案 |
 | 页面 tab | `menu.main` 递归；有子项的节点为可展开按钮，选中分支默认展开；当前项 `.is-active` + `aria-current="page"`，父级同步高亮 |
-| 分类 tab | `site.Taxonomies.categories.ByCount` 全量渲染（抽屉可滚动）；行首图标取词条 `_index.md` 的 `icon`（缺省 `fa-regular fa-folder`），分类列表作为一级列表（`mobile-menu-list--level-1`）与页面 tab 同宽；当前词条页，或文章 front matter 的 `categories` 命中词条时选中 |
+| 分类 tab | `site.Taxonomies.categories.ByCount` 全量渲染（抽屉可滚动）；当前词条页，或文章 front matter 的 `categories` 命中词条时选中。每条与页面 tab 同款卡片行（顶级列表不缩进）：图标 + 名称 + 文章数；图标取词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder` |
 | 选项卡 | `role=tablist / tab / tabpanel`，`aria-selected` 与 `tabindex` 同步；左右方向键切换；切换只切 `hidden`，焦点留在 tab 上 |
 | 折叠 | 子菜单用 `grid-template-rows: 0fr → 1fr` 展开 / 收起；收起时加 `inert`，展开时撤销，隐藏链接不进入 Tab 与读屏树 |
 | 焦点 | 打开后焦点落在关闭按钮；Tab / Shift+Tab 在抽屉内循环；`inert` + `aria-hidden` 随开合同步 |
@@ -811,7 +815,8 @@ menu:
 | 封面配置 | front matter `cover`：网络 URL 或 assets 路径；未配置则从封面池按 `index` 轮换 |
 | 可点区 | 整卡可点：标题与封面仍是真链接（封面链接 `tabindex="-1"` + `aria-hidden="true"`，标题链接的视觉重复）；卡片其余区域由 `data-card-href` + 点击监听跳转 |
 | 整卡点击 | 不铺覆盖层：覆盖层会接走全部指针事件，标题与摘要无法选中 / 复制。点击监听放过拖选文字后的那次 click，卡片文字保持可选中；带修饰键的点击不接管，新标签页走标题链接 |
-| 置顶角标 | `pinned: true` → 白底圆角标签 + `fa-thumbs-up` + "置顶"；贴封面外侧上角（交替卡镜像），`pointer-events: none`；`--badge-*` 两主题同值 |
+| 置顶角标 | `pinned: true` → 圆角标签 + `fa-thumbs-up` + "置顶"；贴封面外侧上角（交替卡镜像），`pointer-events: none`；`--badge-*` 亮色白底深字、暗色深底浅字 |
+| 置顶排序 | 首页与分类 / 标签词条页：`pinned: true` 的文章整体排到最前，置顶组内与其余文章都按日期倒序；由 `sort-posts.html` 统一组装。归档页、分区页、侧栏「最新文章」、动态页与搜索不置顶 |
 | 分页 | 按 `pagination.pagerSize`（10）；左右箭头 + `1 2 3` 页码；页数多时只显示首尾页与当前页前后各一页，中间用 `…` 收拢；总数不超过一页时不渲染 |
 | 分页边界 | 首页不渲染上一页箭头，末页不渲染下一页箭头（不做置灰态） |
 | 分页悬停 | 仅可点链接改变文字颜色，不改变背景色；当前页无悬停反馈 |
@@ -865,9 +870,9 @@ menu:
 - 配置 `params.sidebar.categories`：`enable`、`title`（默认"分类"）、`count`（默认 8）。
 - 数据取 `site.Taxonomies.categories`，按文章数降序取前 `count` 项；没有分类时整卡不渲染。
 - 标题行：`fa-regular fa-folder-open` 图标 + 文案，规格同最新文章卡。
-- 列表每条为整行链接：行首图标（取词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder`；`0.8125rem`，1rem 宽）→ 分类名（`0.875rem`，`flex: 1`，超长省略）→ 文章数（`0.75rem`，`--color-text-muted`，等宽数字）靠右。
+- 列表每条为整行链接：分类图标（取词条 `_index.md` 的 `icon`，缺省 `fa-regular fa-folder`，`0.8125rem`）作行首，分类名（`0.875rem`，`flex: 1`，超长省略）跟随其后，文章数（`0.75rem`，`--color-text-muted`，等宽数字）贴行尾。
 - 行内边距 `--space-1 --space-2`、圆角 `--radius-sm`；列表左右各外扩 `--space-2`，悬停的 `--color-bg` 浅底能贴到卡片内边距边缘，文字仍与标题对齐。
-- 悬停：行底铺 `--color-bg`，分类名与行首图标转主题色；`reduced-motion` 下取消过渡。
+- 悬停：行底铺 `--color-bg`，分类名与图标转主题色；`reduced-motion` 下取消过渡。
 
 **标签卡**：
 
@@ -953,7 +958,7 @@ menu:
 | 类型图标 | 标题文字前的图标（词条页 `.term-title-icon`、索引页 `.archive-title-icon`，`aria-hidden`，`0.8em`，`--color-over-hero-soft`）：分类词条页用该分类自己的 `icon`（词条 `_index.md`，缺省 `fa-regular fa-folder`），与文章页分类图标、侧栏 / 抽屉分类列表一致；标签词条页与分类 / 标签索引页用类型图标（分类 `fa-regular fa-folder-open`、标签 `fa-solid fa-tags`） |
 | 词条页统计 | 复用 `.post-meta` / `.post-meta-item` / `.post-meta-sep`，居中排一行：文章数（`fa-folder-open`）、总字数（`fa-file-lines`，正文去空白字符数求和，`format-number.html` 只加千分位、不折 k / M）、最近更新（`fa-calendar`，取各篇 `.Lastmod` 最大值；无有效日期时该项不渲染） |
 | 索引页统计 | 同一套 `.post-meta` 排版，三项为：词条数（`len .Data.Terms`）、文章数（posts 分区里至少带一个该词条的文章数，同一篇多次引用只算一次）、最近更新（这些文章 `.Lastmod` 最大值；无有效日期时该项不渲染） |
-| 词条页列表 | 标题区下方复用首页两栏布局（`container--wide` + `.layout`）：文章卡片 + 右侧栏 + 分页；列表与统计只取 `posts` 分区，动态等内容不进入词条页（§7.14） |
+| 词条页列表 | 标题区下方复用首页两栏布局（`container--wide` + `.layout`）：文章卡片 + 右侧栏 + 分页；列表与统计只取 `posts` 分区，动态等内容不进入词条页（§7.14）；置顶文章排最前（§7.7） |
 | 索引页卡片 | `.taxonomy-card`：`--color-elevated` + `--shadow-sm` + `--radius-lg`，内边距 `--space-6`（≤560px 收为 `--space-5`）；头部标题用 `h2.taxonomy-title.md-h1` 复用 §9.2 的 h1 视觉（四角星 + 2px 实线 + 雪花），标题下方一行 muted 的「按文章数排序」提示 |
 | 索引页胶囊 | `.taxonomy-cloud` 可换行；`.taxonomy-chip` 为灰底 `--color-bg` 胶囊，标签名带主题色 `#` 前缀，名称后跟文章数（`0.8125rem` muted、等宽数字）；按 `.Data.Terms.ByCount` 排序；悬停整颗铺 `--color-primary`、文字转白；`:focus-visible` 主题色描边 |
 | 索引页侧栏 | 通用侧栏；索引页已经展示全部标签 / 分类，侧栏跳过同类卡片（标签索引不渲染标签卡，分类索引不渲染分类卡），另一类保留 |
@@ -962,16 +967,22 @@ menu:
 
 ### 7.13 归档页 ✅（demo）
 
-归档页（`/archives/`）不铺整页背景：顶部是文章页同款大图（无波浪），下方内容直接落在灰色页面底上。左侧是按年份分组的时间线，右侧沿用侧栏卡片；页脚像文章页一样显示封面背景。
+归档页（`/archives/`）不铺整页背景：顶部是文章页同款大图（无波浪），下方回到灰色页面底。左侧自上而下是发布热力图卡与一张与文章正文卡同语言的大卡片，按年份分组的时间线铺在大卡片内；右侧沿用侧栏卡片；页脚像文章页一样显示封面背景。
 
 | 项 | 规格 |
 | --- | --- |
-| 模板 | `layouts/archives/section.html` 渲染 `partials/archive-hero.html`，下方左侧时间线 + `partials/sidebar.html` |
+| 模板 | `layouts/archives/section.html` 渲染 `partials/archive-hero.html`，下方左侧 `.heatmap-card` + `.archive-card` 内时间线 + `partials/sidebar.html` |
 | 顶部大图 | 复用 `.post-hero` 结构与 `.post-hero-image` / 压暗遮罩；封面取封面池第一张（`post-cover.html`，归档页无 front matter cover）；标题区在图上垂直居中（与词条页视觉一致），没有浪花，大图底部直接接灰底 |
 | 标题区 | `.archive-hero .post-header`：标题 `clamp(1.75rem, 4vw, 2.5rem)`、白色居中，标题前放 `fa-solid fa-box-archive` 归档图标（与导航一致）；统计复用文章页 `.post-meta`：文章数 / 总字数 / 最近更新 |
 | 页面状态 | `body.has-post-hero`（Header 顶部透明）+ `.main--archive`（`padding-top: 0`）；不渲染 `.page-bg`，正文落在 `--color-bg` 灰底 |
-| 两栏 | `.container--wide` + `.layout`：左侧 `.layout-main` 直接平铺时间线，右侧 `.sidebar` 卡片；≤1080px 时按全局规则撤掉侧栏 |
-| 时间线 | `site.RegularPages` 中 `Section == "posts"` 的文章按日期倒序，`GroupByDate "2006"` 分年；年份标题 + 篇数；条目为「日期（`01-02`）/ 轴点 / 标题 + 分类」三列网格，左侧竖轴贯穿本年列表，轴点用主题色描边；无分页，全部文章一次铺开 |
+| 两栏 | `.container--wide` + `.layout`：左侧 `.layout-main` 依次放 `.heatmap-card` 与 `.archive-card`，右侧 `.sidebar` 卡片；≤1080px 时按全局规则撤掉侧栏 |
+| 发布热力图 | `partials/post-heatmap.html` 在构建期生成：只取 `posts` 分区，按 `.Date` 归日、同日多篇累计；窗口为最近 12 个月（本周周一往前推 52 周，共 53 列 × 7 行，周一为第一行）；当前周里晚于构建时间的格子留空；档位 0 / 1 / 2 / 3 / 4+ 篇 |
+| 热力图卡片 | `.heatmap-card` 与 `.archive-card` 同一套白面 / 阴影 / 圆角，内边距随断点同步收紧；顶部标题（`fa-regular fa-calendar-check`）+ 统计（近一年发布数 / 活跃天数 / 最长连续天数），底部图例；下方与时间线卡片间距 `--space-5`；≥1081px 时与右侧博主卡共用 `min-height: 272px`，顶行两张卡底边对齐（图例 `margin-top: auto` 吸底） |
+| 热力图配色 | `--heatmap-0` ~ `--heatmap-4` 定义在 `_tokens.scss`：亮色空格为边框灰、1–4 档由浅到深铺主题橙；暗色低档用深橙棕、高档回到品牌橙 |
+| 热力图交互 | 无发布的格子用原生 `title` 悬停提示「日期 · 无发布」；有发布的格子是真链接（`href="#archive-YYYY-MM-DD"`），点击平滑滚到时间线当天第一条，`tabindex="-1"` 不占用 Tab 序（键盘用户直接走时间线）；网格 `role="group"` + `aria-label` 概括统计，空档格子 `aria-hidden` |
+| 热力图窄屏 | 网格横向滚动；`pages/archives.js` 在 `page:view` 把滚动容器推到最右（最近一周），桌面放得下时不移动 |
+| 外层卡片 | `.archive-card`：`--color-elevated` + `--shadow-sm` + `--radius-lg`，内边距 `--space-6`（≤768px `--space-5`，≤560px `--space-4`，与文章正文卡 `.post-content` 同步收紧）；时间线不再直接铺在页面灰底上 |
+| 时间线 | `site.RegularPages` 中 `Section == "posts"` 的文章按日期倒序，`GroupByDate "2006"` 分年；年份标题（`2.25rem`）+ 篇数，年份之间 `--space-8`；条目为「日期（`01-02`）/ 轴点 / 标题 + 分类与标签」三列网格，分类图标取词条 `_index.md` 的 `icon`、缺省文件夹，标签带 `#` 前缀，两类信息分组排列（组间 `--space-4`）；左侧竖轴贯穿本年列表，轴点用主题色描边、底色取 `--color-elevated`（挖空轴线）；每天第一条挂 `id="archive-YYYY-MM-DD"` 作为热力图锚点，`scroll-margin-top` 让开 fixed Header，`:target` 时标题转主题色；无分页，全部文章一次铺开 |
 | 页脚 | `footer.html` 对归档页输出 `data-footer-covers`，`main.js` 按首页记忆封面写入 `--footer-cover`（§7.9） |
 
 ### 7.14 动态页 ✅
@@ -1007,9 +1018,9 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 初态 | 只有搜索框 + 关闭按钮：无品牌、无标签、无键位提示、无文章列表；背景取当前页面封面 → `filter: blur(26px)` → `--search-veil`（亮色浅雾 / 暗色深雾）。**遮罩直接显示、不做淡入**，避免屏幕闪一下；封面淡入与搜索框入场仍为 `--duration-slower`（900ms） |
 | 搜索框 | 胶囊形（`border-radius: 999px`）、`--color-elevated` 底、1px `--color-border` 描边；**不加阴影**，只用边框与底色区分层级；聚焦转主题色；内高 64px（≤768px 为 56px）；关闭按钮在同一胶囊右端 |
 | 聚焦 | 输入框聚焦后浮层加 `.is-active`：搜索框从视口中央过渡到顶部（`--duration-slow` / `--ease-out`），并 sticky 在顶部，结果在下方滚动；空输入时结果区保持隐藏 |
-| 索引 | `hugo.yaml` 为首页追加 JSON 输出，`layouts/index.json` 生成 `/index.json`：posts + moments，字段 title / url / type / date / dateText / minutes / summary / content（完整纯文本）/ tags / categories / tagsText / categoriesText / cover；首页各页 `<link rel="search">` 指向它。`search-core.js` 首次搜索时 fetch，之后缓存 |
+| 索引 | `hugo.yaml` 为首页追加 JSON 输出，`layouts/index.json` 生成 `/index.json`：posts + moments，字段 title / url / type / date / dateText / minutes / summary / content（完整纯文本）/ tags / categories / tagsText / categoriesText / categoryIcon / cover；首页各页 `<link rel="search">` 指向它。`search-core.js` 首次搜索时 fetch，之后缓存 |
 | 搜索 | 本地 vendor 的 Fuse.js v7.1.0（Apache-2.0，`assets/js/vendor/fuse.min.js`）；`ignoreLocation: true`、`threshold: .3`、`minMatchCharLength: 1`，字段权重 title .45 / tags .2 / categories .15 / summary .1 / content .1；Fuse 多词默认不保证 AND，再按“每个词都出现在合并文本里”过滤。中文不依赖分词器，直接子串匹配 |
-| 结果 | 浮层取最多 5 条（`search-core.js` 渲染 `.post-card`，首页同款封面 / 元信息 / 标题 / 摘要）；文章与动态统一用卡片，meta 标出「文章 / 动态」和分类；Fuse `matches` 用于标题 / 摘要高亮。底部「查看全部文章」→ `/search/?q=…`；加载中 / 无结果 / 索引失败都有状态提示 |
+| 结果 | 浮层取最多 5 条（`search-core.js` 渲染 `.post-card`，首页同款封面 / 元信息 / 标题 / 摘要）；文章与动态统一用卡片，meta 标出「文章 / 动态」和分类，分类图标取首个分类词条 `_index.md` 的 `icon`（缺省文件夹，与文章页 / 侧栏一致）；Fuse `matches` 用于标题 / 摘要高亮。底部「查看全部文章」→ `/search/?q=…`；加载中 / 无结果 / 索引失败都有状态提示 |
 | 搜索页 | `/search/`：`content/search/_index.md` + `layouts/search/section.html`；归档式大图里只留标题 + 大搜索框（无统计 / 标签）。**默认只显示空态提示**，输入 / 带 `?q=` 进入后展开结果；结果区沿用站点两栏骨架：左侧结果卡列表，右侧 `partials/sidebar.html` 通用侧栏 |
 | 分页 | 搜索结果前端分页，每页 10 篇；翻页复用站点 `.pager` / `.pager-link` / `.pager-link.is-current` / `.pager-link--step` 视觉，页内切换并滚回结果顶部，URL 只保留 `?q=` |
 | URL | 浮层 `data-search-more` 链接随输入写成 `/search/?q=<关键词>`；搜索页 `pages/search.js` 读取 `?q=` 回填输入框并展开结果，输入 / 清空时用 `history.replaceState(window.history.state, …)` 同步 `?q=` 并保留 Swup 的历史状态；分页不写 URL |
@@ -1032,7 +1043,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 编号 | 装饰性 `.not-found-code`（`aria-hidden`）：系统无衬线体 `--font-system`、字重 600、`clamp(3.5rem, 12vw, 5rem)`、`--color-primary`、`line-height: 1` |
 | 标题 | `h1.md-h1`「页面未找到」：复用 §9.2 的 h1 视觉（四角星 + 2px 实线 + 雪花），是页面唯一 h1；悬停位移 / 雪花滑动与 reduced-motion 降级沿用 `.md-h1` 规则 |
 | 说明 | 一行 `--color-text-muted` 文案，`max-width: 26em`，`text-wrap: pretty`；桌面左对齐、移动端居中 |
-| 出口 | 两枚 40px 按钮：主操作「返回首页」实心主题色（悬停 `--color-primary-hover`，文字恒为 `--color-on-primary`）；次操作「搜索文章」灰底（悬停铺 `--color-primary-soft`、文字转主题色），链接 `/search/`；`:focus-visible` 出 2px 主题色描边；桌面靠左、移动端居中 |
+| 出口 | 两枚 40px 按钮：主操作「返回首页」实心主题色（悬停 `--color-primary-hover`，文字恒为 `--color-on-primary`）；次操作「搜索文章」灰底（悬停铺 `--color-primary-soft`、文字转主题色），点击打开页内全屏搜索浮层并直接聚焦输入框（`data-search-open`，不跳转 `/search/`）；`:focus-visible` 出 2px 主题色描边；桌面靠左、移动端居中 |
 | 页脚 | `footer.html` 在 `.Kind = "404"` 时加 `.site-footer--plain`：去掉 `--footer-scrim` 深色底与 `backdrop-filter`，文字用 `--color-text-muted`，链接 / 数字用主题色，悬停 `--color-primary-hover`（其余页面仍是 §7.9 的深色毛玻璃条） |
 | head | `head.html` 对 `.Kind = "404"` 输出标题「页面未找到」与固定 description（与页面文案一致），不走空 `.Title` / 站点描述兜底 |
 | 动效降级 | `prefers-reduced-motion` 下按钮过渡取消；标题动效由 §9.2 的全局规则关闭 |

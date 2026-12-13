@@ -1,0 +1,134 @@
+{{/*
+  发布热力图（DESIGN.md §7.13）
+
+  取 posts 分区最近 12 个月（53 周 × 7 天）的发布记录，渲染成 GitHub 贡献图
+  样式的周 × 日网格。纯构建期输出：无需 JS 取数，也不额外请求接口。
+
+  口径：
+  - 只统计 posts 分区，按 .Date 归日；同一天多篇累计。
+  - 周一为一周起点；窗口从本周周一往前推 52 周，共 53 列。
+  - 当前周里晚于构建时间的格子留空（is-future）。
+  - 五档：0 / 1 / 2 / 3 / 4+ 篇；颜色令牌见 _tokens.scss。
+  - 有发布的格子是锚点链接，跳到时间线当天第一条
+    （id="archive-YYYY-MM-DD"，由 archives/section.html 生成）。
+*/}}
+
+{{ $posts := where site.RegularPages "Section" "posts" }}
+
+{{/* 日期 → 篇数：同一天多篇累计 */}}
+{{ $counts := dict }}
+{{ range $posts }}
+  {{ $key := .Date.Format "2006-01-02" }}
+  {{ $counts = merge $counts (dict $key (add (index $counts $key | default 0) 1)) }}
+{{ end }}
+
+{{/* 时间窗口：以本周周一为基准，往前推 52 周（共 53 列）。
+     窗口一直铺到本周周日，避免周末 / 时区差把最新一篇挤出去 */}}
+{{ $today := now }}
+{{ $weekday := int $today.Weekday }}
+{{ $daysSinceMonday := mod (add $weekday 6) 7 }}
+{{ $monday := $today.AddDate 0 0 (sub 0 $daysSinceMonday) }}
+{{ $start := $monday.AddDate 0 0 -364 }}
+
+{{/* 逐日汇总：统计和格子共用同一份数据 */}}
+{{ $days := slice }}
+{{ $total := 0 }}
+{{ $active := 0 }}
+{{ $streak := 0 }}
+{{ $longest := 0 }}
+{{ range $i := seq 0 370 }}
+  {{ $date := $start.AddDate 0 0 $i }}
+  {{ $count := index $counts ($date.Format "2006-01-02") | default 0 }}
+  {{ $future := $date.After $today }}
+  {{ if not $future }}
+    {{ if gt $count 0 }}
+      {{ $total = add $total $count }}
+      {{ $active = add $active 1 }}
+      {{ $streak = add $streak 1 }}
+      {{ if gt $streak $longest }}{{ $longest = $streak }}{{ end }}
+    {{ else }}
+      {{ $streak = 0 }}
+    {{ end }}
+  {{ end }}
+  {{ $days = $days | append (dict "date" $date "count" $count "future" $future) }}
+{{ end }}
+
+{{ $summary := printf "近一年发布热力图：共 %d 篇，活跃 %d 天，最长连续 %d 天" $total $active $longest }}
+<section class="heatmap-card" aria-labelledby="heatmap-title">
+  <header class="heatmap-head">
+    <h2 class="heatmap-title" id="heatmap-title">
+      <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+      <span>发布热力图</span>
+    </h2>
+    <p class="heatmap-summary">
+      {{- if gt $total 0 -}}
+        近一年发布 <strong>{{ $total }}</strong> 篇 · 活跃 {{ $active }} 天 · 最长连续 {{ $longest }} 天
+      {{- else -}}
+        近一年暂无发布
+      {{- end -}}
+    </p>
+  </header>
+
+  <div class="heatmap-scroll" data-heatmap-scroll>
+    <div class="heatmap-months-row" aria-hidden="true">
+      <span class="heatmap-corner"></span>
+      <div class="heatmap-months">
+        {{- $prevMonth := "" -}}
+        {{- range $w := seq 0 52 -}}
+          {{- $weekStart := $start.AddDate 0 0 (mul $w 7) -}}
+          {{- $monthKey := $weekStart.Format "2006-01" -}}
+          {{- $label := "" -}}
+          {{- if ne $monthKey $prevMonth -}}
+            {{- $label = $weekStart.Format "1月" -}}
+            {{- $prevMonth = $monthKey -}}
+          {{- end -}}
+          <span class="heatmap-month">{{ $label }}</span>
+        {{- end -}}
+      </div>
+    </div>
+
+    <div class="heatmap-body">
+      <div class="heatmap-weekdays" aria-hidden="true">
+        <span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span></span>
+      </div>
+      <div class="heatmap-grid" role="group" aria-label="{{ $summary }}。有发布的日期可点击跳到时间线对应位置。">
+        {{- range $days -}}
+          {{- $level := 0 -}}
+          {{- if ge .count 4 -}}
+            {{- $level = 4 -}}
+          {{- else if eq .count 3 -}}
+            {{- $level = 3 -}}
+          {{- else if eq .count 2 -}}
+            {{- $level = 2 -}}
+          {{- else if eq .count 1 -}}
+            {{- $level = 1 -}}
+          {{- end -}}
+          {{- $label := "" -}}
+          {{- $dayKey := .date.Format "2006-01-02" -}}
+          {{- if not .future -}}
+            {{- if gt .count 0 -}}
+              {{- $label = printf "%s · %d 篇" (.date.Format "2006年1月2日") .count -}}
+            {{- else -}}
+              {{- $label = printf "%s · 无发布" (.date.Format "2006年1月2日") -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if and (not .future) (gt .count 0) -}}
+            {{/* 有发布的格子是真链接：跳到时间线里该日第一条的锚点。
+                 tabindex="-1"：不让 70+ 个格子占据 Tab 序，键盘用户直接走时间线 */}}
+            <a class="heatmap-cell heatmap-cell--l{{ $level }}" href="#archive-{{ $dayKey }}" title="{{ $label }}" aria-label="{{ $label }}，跳到时间线对应位置" tabindex="-1"></a>
+          {{- else -}}
+            <span class="heatmap-cell heatmap-cell--l{{ $level }}{{ if .future }} is-future{{ end }}" aria-hidden="true"{{ if not .future }} title="{{ $label }}"{{ end }}></span>
+          {{- end -}}
+        {{- end -}}
+      </div>
+    </div>
+  </div>
+
+  <div class="heatmap-legend" aria-hidden="true">
+    <span>少</span>
+    {{- range $level := seq 0 4 -}}
+      <span class="heatmap-cell heatmap-cell--l{{ $level }}"></span>
+    {{- end -}}
+    <span>多</span>
+  </div>
+</section>

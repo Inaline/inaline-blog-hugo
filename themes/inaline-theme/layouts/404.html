@@ -24,10 +24,11 @@
           <i class="fa-solid fa-house" aria-hidden="true"></i>
           <span>返回首页</span>
         </a>
-        <a class="not-found-btn" href="{{ "/search/" | relLangURL }}">
+        {{/* 优先用页内全屏搜索浮层，不跳转 /search/（DESIGN.md §7.16） */}}
+        <button class="not-found-btn" type="button" data-search-open aria-haspopup="dialog" aria-controls="search-overlay">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <span>搜索文章</span>
-        </a>
+        </button>
       </div>
     </div>
   </section>

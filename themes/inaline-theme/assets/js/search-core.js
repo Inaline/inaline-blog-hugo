@@ -122,7 +122,11 @@
     var isMoment = doc.type === 'moment';
     var categories = Array.isArray(doc.categories) ? doc.categories : [];
     var typeLabel = isMoment ? '动态' : (categories[0] || '文章');
-    var typeIcon = isMoment ? 'fa-regular fa-comment-dots' : 'fa-regular fa-folder-open';
+    // 分类图标取词条 _index.md 的 icon（index.json 的 categoryIcon，缺省文件夹），
+    // 与文章页分类、侧栏 / 抽屉分类列表保持一致；动态仍用评论图标
+    var typeIcon = isMoment
+      ? 'fa-regular fa-comment-dots'
+      : (doc.categoryIcon || 'fa-regular fa-folder');
     var summary = doc.summary || (doc.content || '').slice(0, 120);
 
     var card = document.createElement('article');

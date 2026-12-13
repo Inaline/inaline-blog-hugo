@@ -1,0 +1,12 @@
+{{/*
+  文章列表排序（首页、分类 / 标签词条页共用，DESIGN.md §7.7）。
+
+  置顶文章整体排到最前，置顶组内部与其余文章都按发布日期倒序；
+  归档页、侧栏「最新文章」、动态页不经过这里，始终按纯日期倒序。
+
+  参数：页面集合（posts 分区筛选结果）；返回排好序的切片。
+*/}}
+{{- $pages := . -}}
+{{- $pinned := where $pages "Params.pinned" true -}}
+{{- $others := where $pages "Params.pinned" "!=" true -}}
+{{- return (union $pinned.ByDate.Reverse $others.ByDate.Reverse) -}}

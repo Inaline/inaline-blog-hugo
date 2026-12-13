@@ -121,7 +121,7 @@ cover: "images/cover/cover2.jpg"
 | `categories` / `tags` | 分类 / 标签数组，只对文章有效。值必须和 `content/categories/<词条>/`、`content/tags/<词条>/` 的目录名一致；中文词条还要建词条页（见第 4 节）。 |
 | `summary` | 卡片摘要和 `<meta name="description">`。不写时由正文自动截取。 |
 | `cover` | 封面。网络 URL，或 `assets/` 下的路径（如 `images/cover/cover2.jpg`）。不写时从 `params.hero.covers` 封面池轮换取一张。自定义封面放根目录 `assets/images/cover/`，路径写 `images/cover/xxx.jpg`。 |
-| `pinned` | `true` 时卡片封面角显示「置顶」角标。**只加角标，不改变排序**。 |
+| `pinned` | `true` 时卡片封面角显示「置顶」角标，并在首页、分类 / 标签词条页排到列表最前（置顶组内仍按日期倒序）。归档、侧栏「最新文章」与动态页不受影响。 |
 | `author` | 可选，覆盖站点默认作者。 |
 
 关于评论：

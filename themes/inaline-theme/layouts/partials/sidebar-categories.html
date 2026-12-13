@@ -1,8 +1,7 @@
 {{/* 侧栏 · 分类
 
    数据取 site.Taxonomies.categories，按文章数降序取前 N 个（N = params.sidebar.categories.count）。
-   每条是整行链接：行首图标（词条 _index.md 的 icon，缺省文件夹）+ 分类名靠左，
-   文章数靠右。没有分类时整卡不渲染。
+   每条是整行链接：分类名靠左，文章数靠右。没有分类时整卡不渲染。
    配置见 hugo.yaml 的 params.sidebar.categories；enable 关掉或整块删掉则整卡不渲染。
 */}}
 {{ $s := default dict site.Params.sidebar }}

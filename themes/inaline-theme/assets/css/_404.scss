@@ -67,12 +67,15 @@
   gap: var(--space-2);
   height: 40px;
   padding: 0 var(--space-5);
+  // 次操作是 <button>（打开页内搜索浮层）：清掉浏览器默认边框与光标
+  border: 0;
   border-radius: var(--radius-md);
   background: var(--color-bg);
   color: var(--color-text-muted);
   font-family: var(--font-ui);
   font-size: .9375rem;
   line-height: 1;
+  cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease),
               color var(--duration-fast) var(--ease);
 

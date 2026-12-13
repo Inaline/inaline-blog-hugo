@@ -3,7 +3,8 @@
 
   <div class="container container--wide layout layout--sidebar-flow" id="home-content">
     <div class="layout-main">
-      {{ $paginator := .Paginate (where site.RegularPages "Section" "posts") }}
+      {{/* 置顶文章排在列表最前，其余按日期倒序（§7.7） */}}
+      {{ $paginator := .Paginate (partial "sort-posts.html" (where site.RegularPages "Section" "posts")) }}
       {{/* 轮播图只出现在第一页列表顶部（§7.10） */}}
       {{ if eq $paginator.PageNumber 1 }}{{ partial "carousel.html" . }}{{ end }}
       <section class="post-list">

@@ -3,6 +3,7 @@
  *
  * 交互：
  *  - 点击 Header 搜索按钮：浮层打开，搜索框在视口中央，不自动聚焦；
+ *  - 点击 [data-search-open]（如 404 页「搜索文章」）：打开并直接聚焦输入框；
  *  - 点击 / 聚焦搜索框：搜索框上移到顶部；
  *  - 输入变化 300ms 防抖后：Fuse.js 搜索 /index.json，展示最多 5 条结果；
  *  - ⌘ / Ctrl K：打开并直接聚焦输入框；Esc / 关闭按钮 / 点浮层空白收起；
@@ -38,6 +39,7 @@
 
   var overlayBound = false;
   var keysBound = false;
+  var openersBound = false;
 
   /** 把 state 指向当前 DOM；浮层常驻，但字段每次 init 都重新取一遍 */
   function refreshRefs() {
@@ -299,6 +301,21 @@
     });
   }
 
+  /** 页面内任意 [data-search-open]（如 404 页的「搜索文章」）：委托监听只绑一次，
+      Swup 替换主内容后新按钮同样生效。与 Header 按钮不同，这类入口是明确的
+      "来搜索"动作，打开后直接聚焦输入框 */
+  function bindOpeners() {
+    if (openersBound) return;
+    openersBound = true;
+
+    document.addEventListener('click', function (e) {
+      var opener = e.target.closest('[data-search-open]');
+      if (!opener) return;
+      e.preventDefault();
+      if (state.overlay && state.overlay.hidden) open({ focusInput: true });
+    });
+  }
+
   /** 全局快捷键与焦点锁只绑一次，读取 state 中的当前节点 */
   function bindKeys() {
     if (keysBound) return;
@@ -343,6 +360,7 @@
 
     bindOverlay();
     bindTrigger();
+    bindOpeners();
     bindKeys();
 
     // 正常导航前浮层已被关闭；这里只同步一次 aria 状态，防止 DOM 被替换后残留

@@ -1,7 +1,8 @@
 {{ define "main" }}
 {{/* 分类 / 标签词条页（§7.12）：顶部统一用压在整页背景图上的标题区。
      列表只取 posts 分区，动态等内容不进入词条页（§7.14）。 */}}
-{{ $pages := where .RegularPages "Section" "posts" }}
+{{/* 置顶文章排在列表最前，其余按日期倒序（§7.7） */}}
+{{ $pages := partial "sort-posts.html" (where .RegularPages "Section" "posts") }}
 {{ partial "term-hero.html" . }}
 <div class="container container--wide layout layout--sidebar-flow">
   <div class="layout-main">

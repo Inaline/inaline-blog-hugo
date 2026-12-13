@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{{/* 无标题页面（如动态）用日期兜底，避免标题里只剩一个孤零零的分隔点 */}}
+{{/* 无标题页面（如动态）用日期兜底，避免标题里只剩一个孤零零的分隔符 */}}
 {{ $pageTitle := .Title }}
 {{/* 404 是合成页面，没有内容文件与标题（DESIGN.md §7.16） */}}
 {{ $is404 := eq .Kind "404" }}
@@ -14,7 +14,7 @@
 {{ else }}
   {{ with or .Description (.Summary | plainify) site.Params.description }}{{ $description = . | truncate 160 }}{{ end }}
 {{ end }}
-<title>{{ if not .IsHome }}{{ with $pageTitle }}{{ . }} · {{ end }}{{ end }}{{ site.Title }}</title>
+<title>{{ if not .IsHome }}{{ with $pageTitle }}{{ . }} - {{ end }}{{ end }}{{ site.Title }}</title>
 {{ with $description }}<meta name="description" content="{{ . }}">{{ end }}
 {{ with site.Params.author }}<meta name="author" content="{{ . }}">{{ end }}
 
