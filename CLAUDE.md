@@ -52,6 +52,7 @@ Waline 需要 Node `^26`。`waline/.env` 与 `waline/data/` 已被 gitignore，`
 - `content/about.md`、`content/links.md`——使用 `type: custom` + `layout: hero` 或 `plain` 的常规页（模板为 `layouts/custom/hero.html` / `plain.html`）。自定义页不是文章，不进入任何文章列表。front matter 写 `comments: true` 才会渲染 Waline 评论区。
 - `bilibili` 短代码用 B 站官方 `player.html` iframe 嵌入视频（`bvid` / `aid` 二选一），输出 `.bilibili-embed` 16:9 容器；样式在 `_embed.scss`（DESIGN.md §9.7）。
 - `friend-links` 短代码解析 `{{< friend-links >}}` 标签之间的 YAML 数组；必须用 `{{< >}}` 形式，避免 Markdown 二次处理内容。
+- `tabs` / `tab` 短代码生成标签页：子短代码把面板数据登记到父短代码的 Store，父模板生成导航条，面板内容用 `markdownify` 渲染；交互在 `assets/js/tabs.js`（DESIGN.md §9.8）。
 - 分类/标签词条 URL 使用 `:slug`（`hugo.yaml` 的 `permalinks.term`）。每个 `content/tags/<词条>/_index.md` 和 `content/categories/<词条>/_index.md` 都必须设置 ASCII `slug`，并为中文路径加 `aliases`；否则 URL 会回退成中文路径。
 - `archetypes/default.md` 用于文章；`archetypes/moments.md` 是动态分区的 archetype。
 - 搜索只覆盖文章 + 动态：`outputs.home` 增加 JSON 输出，`layouts/index.json` 生成 `/index.json`；`assets/js/search-core.js`（本地 vendor 的 Fuse.js）同时驱动全屏浮层和 `/search/` 页。

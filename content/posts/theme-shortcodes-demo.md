@@ -4,11 +4,11 @@ date: 2026-12-12T17:00:00+08:00
 draft: false
 categories: ["技术"]
 tags: ["演示", "主题", "Bilibili"]
-summary: "演示 inaline-theme 的短代码：B 站视频嵌入与友链卡片网格。"
+summary: "演示 inaline-theme 的短代码：B 站视频嵌入、标签页与友链卡片网格。"
 cover: "images/cover/cover1.jpg"
 ---
 
-这是一篇短代码的视觉样本：页面上看到的效果，就是文章正文里直接书写短代码后的实际渲染结果。下面先演示 `bilibili` 与 `friend-links`，后续新增的短代码会继续补充到这里。
+这是一篇短代码的视觉样本：页面上看到的效果，就是文章正文里直接书写短代码后的实际渲染结果。下面先演示 `bilibili`、`tabs` 与 `friend-links`，后续新增的短代码会继续补充到这里。
 
 ## Bilibili 视频嵌入
 
@@ -46,6 +46,68 @@ cover: "images/cover/cover1.jpg"
 | `title` | `Bilibili 视频` | iframe 的无障碍名称，可改成具体视频标题 |
 
 两个 ID 都没写时，Hugo 会在构建阶段直接报错，避免正文里留下一个空播放器。
+
+## 标签页
+
+`tabs` 把正文收进一个多面板的标签页：顶部是导航条，点击标签切换面板；每个面板都照常写 Markdown，段落、列表、代码块、表格都会按正文排版渲染。
+
+{{< tabs label="标签页演示" >}}
+{{< tab name="简介" icon="fa-solid fa-circle-info" >}}
+标签页适合把「同一主题的多个侧面」收进一块：一份配置说明可以拆成安装、参数、示例几页，读者不用滚过无关内容。
+
+- 同一时间只显示一个面板，其余面板用 `hidden` 收起；
+- 面板里可以继续嵌套其他短代码，例如 `bilibili`、`friend-links`；
+- 导航条可以用方向键（← / →）或 Home / End 切换，焦点与选中项同步。
+{{< /tab >}}
+{{< tab name="代码" icon="fa-solid fa-code" >}}
+面板里的代码块同样会渲染成 macOS 代码窗口：
+
+```js
+const tabs = document.querySelectorAll('[data-tabs]');
+tabs.forEach((root) => {
+  const buttons = root.querySelectorAll('[data-tabs-tab]');
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => {
+      console.log('切换面板');
+    });
+  });
+});
+```
+{{< /tab >}}
+{{< tab name="提示" icon="fa-solid fa-lightbulb" >}}
+面板里可以放任何正文元素，例如引用块：
+
+> 标签页只是排版容器，不改变内容的语义。
+
+行内代码、**加粗**与列表等样式也都与正文一致。
+{{< /tab >}}
+{{< /tabs >}}
+
+### 用法
+
+在 `tabs` 里放一至多个 `tab`，每个 `tab` 的内容就是面板正文：
+
+```markdown
+{{</* tabs label="标签页演示" */>}}
+{{</* tab name="标签一" */>}}
+这里照常写 Markdown，也可以继续嵌套短代码。
+{{</* /tab */>}}
+{{</* tab name="标签二" icon="fa-solid fa-code" */>}}
+第二个面板。
+{{</* /tab */>}}
+{{</* /tabs */>}}
+```
+
+### 参数
+
+| 短代码 | 参数 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `tabs` | `label` | 否 | 导航区的无障碍名称，默认「标签页」 |
+| `tabs` | `id` | 否 | 根元素 id 与面板 id 前缀，默认按短代码序号生成 |
+| `tab` | `name` | 是 | 标签文字；也支持写成第一个位置参数 |
+| `tab` | `icon` | 否 | Font Awesome 图标类名，例如 `fa-solid fa-code` |
+
+面板里的标题不会进入文章目录；页面禁用 JavaScript 时导航条隐藏，所有面板按顺序展开，内容不会丢。
 
 ## 友链卡片
 

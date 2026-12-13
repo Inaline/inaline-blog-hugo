@@ -249,6 +249,8 @@ themes/inaline-theme/
 │   │   ├── _hero.scss             # Hero（§7.2–§7.6）
 │   │   ├── _post.scss             # 文章卡片 / 分页 / 标签（§7.7）
 │   │   ├── _markdown.scss         # Markdown 正文排版（§9）
+│   │   ├── _embed.scss            # 视频嵌入（§9.7）
+│   │   ├── _tabs.scss             # 标签页组件（§9.8）
 │   │   ├── _term.scss             # 分类 / 标签词条页标题区 + 索引页标签卡（§7.12）
 │   │   ├── _archive.scss          # 归档页：顶部大图 + 卡片内时间线（索引页复用大图，§7.12 / §7.13）
 │   │   ├── _heatmap.scss          # 归档页发布热力图：卡片 / 月份行 / 格子与图例（§7.13）
@@ -268,6 +270,7 @@ themes/inaline-theme/
 │   ├── js/
 │   │   ├── main.js                # 全局：主题、封面记忆（§7.1）、Header 滚动态、移动端抽屉菜单（§6.9）、页脚运行时长、整卡跳转、复制、代码窗口、进场动效
 │   │   ├── lightbox.js            # 全局：图片预览分组 / 缩放 / 切换（§5.4）
+│   │   ├── tabs.js                # 全局：正文标签页切换 / 键盘操作 / 无 JS 降级（§9.8）
 │   │   ├── vendor/fuse.min.js     # Fuse.js v7.1.0（Apache-2.0），客户端搜索（§7.15）
 │   │   ├── vendor/swup.min.js     # Swup 4.10.0（MIT），SPA 页面切换（§5.5）
 │   │   ├── vendor/swup-scroll-plugin.min.js    # @swup/scroll-plugin 4.0.0（MIT），滚动复位 / 历史恢复 / 锚点（§5.5）
@@ -310,6 +313,8 @@ themes/inaline-theme/
     ├── custom/plain.html          # 自定义页 · 无顶部大图（§10）
     ├── shortcodes/
     │   ├── bilibili.html          # B 站视频嵌入（§9.7）
+    │   ├── tabs.html              # 标签页容器：导航条 + 面板（§9.8）
+    │   ├── tab.html               # 标签页面板：Markdown 内容（§9.8）
     │   └── friend-links.html      # 友链站点卡片网格（§10）
     └── partials/
         ├── head.html              # meta、Open Graph / Twitter、主题内联脚本、字体、CSS
@@ -371,6 +376,7 @@ themes/inaline-theme/
 
 - `main.js`：全局逻辑，随每个页面加载（主题切换、首页封面记忆与文章页 / 自定义页 / 归档页 / 分类标签索引页 / 搜索页 / 动态页页脚背景（§7.1 / §7.12 / §7.13 / §7.14 / §7.15 / §10）、分类 / 标签词条页背景还原（§7.12）、Header 滚动态、移动端抽屉菜单开合 / 选项卡 / 页面树（§6.9）、页脚运行时长、整卡跳转（点击监听）、剪贴板复制、代码窗口复制 / 折叠、页面进入 / 滚动进场动效）。
 - `lightbox.js`：全局图片预览（§5.4），点击监听用事件委托，动态内容无需重新初始化；切换层是三张 slide 的滑动窗口，横向跟手、离场复用；暴露 `window.inalineLightboxInit` 与导航前关闭用的 `window.inalineLightboxClose`。
+- `tabs.js`：正文标签页（§9.8）的交互增强——露出导航条、切换面板、轮换 `tabindex`、方向键 / Home / End 切换。以页面模块注册（Swup 换页后对新面板重新增强）；点击与键盘用 `document` 级委托，全站只绑一次；无 JS 时导航条保持隐藏、面板全部展开。
 - `vendor/fuse.min.js`：Fuse.js v7.1.0（Apache-2.0），本地 vendor，不依赖 CDN（§7.15）。
 - `vendor/swup.min.js` / `swup-scroll-plugin.min.js` / `swup-progress-plugin.min.js` / `swup-preload-plugin.min.js`：Swup 4.10.0 与三个官方插件（均 MIT、UMD、本地 vendor、`defer` + SRI）。分别负责 SPA 切换、滚动复位 / 历史恢复 / 锚点、顶部进度条、悬停预取（§5.5）。
 - `swup-init.js`：Swup 实例与生命周期编排（§5.5）。配置五个容器、动画 selector、链接过滤与插件；在 `visit:start` 关闭浮层 / 抽屉 / 图片预览并运行页面 teardown，在 `content:replace` 同步 body 页面态 class、head 元信息与搜索浮层封面，在 `page:view` 依次调用各模块 init，在 `visit:end` 聚焦主内容并播报标题。暴露 `window.inalineSwup` 与整卡跳转用的 `window.inalineNavigate`。
@@ -1191,7 +1197,7 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 所有 Markdown 内容的排版集中在 `assets/css/_markdown.scss`，由内容容器上的 `.markdown` 类启用：
 文章正文（`layouts/posts/page.html`）、自定义页（`layouts/custom/hero.html` / `plain.html`）、普通页面（`layouts/page.html`）、分区页内容（`layouts/section.html`）。
 容器自身的卡片、宽度与栅格仍归 `_article.scss` / `_post.scss`，本文件只处理内容元素。
-代码高亮配色单独放在 `_chroma.scss`（亮 / 暗分发）、`_chroma-light.scss`、`_chroma-dark.scss`；视频嵌入单独放在 `_embed.scss`（§9.7）。
+代码高亮配色单独放在 `_chroma.scss`（亮 / 暗分发）、`_chroma-light.scss`、`_chroma-dark.scss`；视频嵌入单独放在 `_embed.scss`（§9.7），标签页组件单独放在 `_tabs.scss`（§9.8）。
 
 ### 9.1 作用域与基础
 
@@ -1287,6 +1293,21 @@ Header 右侧搜索按钮打开全屏浮层；**初态只有一块居中的胶�
 | 来源 | iframe 指向 `https://player.bilibili.com/player.html`，协议固定为 https；`loading="lazy"`、`allowfullscreen`、`allow="autoplay; fullscreen; picture-in-picture"` |
 | 容器 | `.markdown .bilibili-embed`：`aspect-ratio: 16 / 9` + `overflow: hidden`，1px `--color-border` 描边 + `--radius-md` 圆角，上下 `1.5em`；iframe `position: absolute; inset: 0` 填满，窄屏等比缩小，不给正文列添横向滚动 |
 | 降级 | 不依赖 JS；B 站不可达时只留空容器与描边，不影响正文其余内容；`autoplay=1` 是否生效取决于浏览器自动播放策略 |
+
+### 9.8 标签页（tabs 短代码）✅
+
+由 `layouts/shortcodes/tabs.html` / `tab.html` 输出导航条与面板，样式见 `_tabs.scss`，交互见 `assets/js/tabs.js`。
+
+| 项 | 规格 |
+| --- | --- |
+| 用法 | `{{< tabs >}}` 内放一至多个 `{{< tab name="…" >}}…{{< /tab >}}`；面板内容按 Markdown 渲染（`markdownify`），可继续嵌套其他短代码 |
+| 参数 | `tabs`：`label`（导航区无障碍名称，默认「标签页」）、`id`（根元素 id 与面板 id 前缀，默认 `tabs-<序号>`）；`tab`：`name`（必填，也接受第一个位置参数）、`icon`（可选 Font Awesome 类名） |
+| 生成 | 子短代码先把面板数据登记到父短代码的 `.Store`；父模板在全部子模板渲染完后按序号排序，生成单一的 `role="tablist"` 与 `.Inner` 面板 |
+| 结构 | 根 `.tabs[data-tabs]` → `.tabs-nav[role="tablist"]`（按钮 `role="tab"` + `aria-selected` + 轮换 `tabindex`）+ `.tabs-panels`（`.tabs-panel[role="tabpanel"]`，首项 `is-active`） |
+| 交互 | `tabs.js` 以页面模块注册；JS 就绪后给根元素加 `data-tabs-ready`、露出导航条，并用 `hidden` 收起非当前面板，默认激活第一个；点击与 ← / → / Home / End 由 `document` 级委托处理，`tabindex` 与 `aria-selected` 同步 |
+| 样式 | 导航条铺 `--color-surface` + 底边描边，标签为 `--font-ui`；选中 / 悬停项转主题色，下划线为 2px 圆角条、宽度过渡（与 §6.3 导航同款）；面板内边距 `--space-5`，首尾块外边距归零；窄屏导航横向滚动、面板收到 `--space-4` |
+| 降级 | 无 JS 时导航条保持 `hidden`，所有面板连同小标题按顺序展开（虚线分隔），内容不丢；打印隐藏导航条并展开全部面板；`prefers-reduced-motion` 下取消下划线过渡 |
+| 目录 | 面板内的标题由 `markdownify` 渲染，不进入文章目录；面板首尾块的上下外边距由面板内边距接管 |
 
 ---
 
