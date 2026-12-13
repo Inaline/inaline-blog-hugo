@@ -357,6 +357,7 @@ menu:
 | 列表 | 有序 / 无序 / 任务列表 `- [ ]`；标记颜色与序号由主题接管 |
 | 表格 | 标准 Markdown 表格；超宽时横向滚动，不会撑破正文列 |
 | 引用 | `>`；左侧主题色竖线 + 淡底，支持嵌套 |
+| 提示块 | GFM Alerts：引用块首行写 `> [!NOTE]` 等；也可以用 `notice` 短代码（见 §6.5） |
 | 代码 | 行内 `` `code` ``；代码块用围栏并标注语言 |
 | 行内样式 | `**加粗**`、`*斜体*`、`~~删除线~~`；高亮与按键用 HTML：`<mark>高亮</mark>`、`<kbd>Ctrl</kbd>` |
 | 脚注 | `[^1]` 与 `[^1]: 内容` |
@@ -401,7 +402,7 @@ func main() {
 
 ### 6.5 短代码
 
-主题目前提供三个自定义短代码：**`bilibili`**（B 站视频嵌入）、**`tabs`**（标签页）与 **`friend-links`**（友链页的站点卡片网格）。
+主题目前提供四个自定义短代码：**`bilibili`**（B 站视频嵌入）、**`tabs`**（标签页）、**`notice`**（提示块）与 **`friend-links`**（友链页的站点卡片网格）。
 
 #### Bilibili 视频
 
@@ -447,6 +448,33 @@ func main() {
 | `tab` | `icon` | 否 | Font Awesome 图标类名，例如 `fa-solid fa-code`。 |
 
 面板里的标题不会进入文章目录；页面禁用 JavaScript 时导航条隐藏，所有面板按顺序展开，内容不会丢。
+
+#### 提示块
+
+`notice` 渲染带类型色的提示块，支持 `note`、`tip`、`important`、`warning`、`caution` 五种类型。可以直接写 GFM Alerts（GitHub / Obsidian / Typora 通用），也可以用短代码：
+
+```markdown
+> [!NOTE]
+> 备注内容。
+
+> [!TIP] 自定义标题
+> 提示内容。
+
+{{</* notice type="warning" title="部署前检查" */>}}
+内容可以继续写 Markdown，也可以嵌套其他短代码。
+{{</* /notice */>}}
+{{</* notice type="tip" icon="fa-solid fa-rocket" */>}}
+用 icon 换成任意 Font Awesome 图标。
+{{</* /notice */>}}
+```
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `type` | 否 | `note` / `tip` / `important` / `warning` / `caution`，默认 `note`；短代码也可以把类型写成第一个位置参数。 |
+| `title` | 否 | 标题文字；短代码默认取类型中文名，`title=""` 隐藏标题行；GFM 写法把标题写在标记后同一行，支持行内 Markdown。 |
+| `icon` | 否 | 自定义图标，填完整的 Font Awesome 类名（如 `fa-solid fa-rocket`、`fa-brands fa-node-js`）；不写则用类型默认图标。 |
+
+短代码的位置参数不能再与命名参数混用（Hugo 限制）：要写 `title` 时请用 `type="…"` 的写法。类型未知时构建会告警并回退为 `note`；提示块不依赖 JavaScript。
 
 #### 友链卡片
 

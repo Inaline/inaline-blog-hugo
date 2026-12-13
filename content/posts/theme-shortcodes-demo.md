@@ -4,11 +4,11 @@ date: 2026-12-12T17:00:00+08:00
 draft: false
 categories: ["技术"]
 tags: ["演示", "主题", "Bilibili"]
-summary: "演示 inaline-theme 的短代码：B 站视频嵌入、标签页与友链卡片网格。"
+summary: "演示 inaline-theme 的短代码：B 站视频嵌入、标签页、提示块与友链卡片网格。"
 cover: "images/cover/cover1.jpg"
 ---
 
-这是一篇短代码的视觉样本：页面上看到的效果，就是文章正文里直接书写短代码后的实际渲染结果。下面先演示 `bilibili`、`tabs` 与 `friend-links`，后续新增的短代码会继续补充到这里。
+这是一篇短代码的视觉样本：页面上看到的效果，就是文章正文里直接书写短代码后的实际渲染结果。下面演示 `bilibili`、`tabs`、`notice` 与 `friend-links`，后续新增的短代码会继续补充到这里。
 
 ## Bilibili 视频嵌入
 
@@ -109,6 +109,71 @@ tabs.forEach((root) => {
 
 面板里的标题不会进入文章目录；页面禁用 JavaScript 时导航条隐藏，所有面板按顺序展开，内容不会丢。
 
+## 提示块
+
+`notice` 把一段提醒收进带类型色的提示块。正文既可以用短代码，也可以直接写 GFM 的 Alerts 语法；两种写法渲染结果完全一致。
+
+> [!NOTE]
+> 默认的 `note` 类型，适合补充说明与背景信息。
+
+> [!TIP]
+> 想少写几个字时，直接写 `> [!TIP]` 引用块即可。
+
+> [!IMPORTANT]
+> 这里放读者必须知道的关键信息。
+
+> [!WARNING]
+> 这里放需要立刻留意的风险。
+
+> [!CAUTION]
+> 这里放可能导致数据丢失或破坏性后果的操作提醒。
+
+五种类型也可以带自定义标题，标题支持行内 Markdown：
+
+> [!TIP] 部署前检查
+> 先跑一遍 `hugo --minify`，确认模板与样式没有构建错误。
+
+短代码的写法适合需要嵌套其他短代码时，还可以用 `icon` 换成任意 Font Awesome 图标：
+
+{{< notice type="warning" title="本地评论服务" icon="fa-brands fa-node-js" >}}
+Waline 需要 Node `^26`；空数据库要先导入官方模板库，否则会报 `no such table: wl_Comment`。
+{{< /notice >}}
+
+### 用法
+
+短代码的第一个位置参数就是类型，也可以写成 `type`：
+
+```markdown
+{{</* notice */>}}默认是备注类型{{</* /notice */>}}
+{{</* notice tip */>}}提示内容{{</* /notice */>}}
+{{</* notice type="warning" title="自定义标题" */>}}
+内容可以继续写 Markdown，也可以嵌套其他短代码。
+{{</* /notice */>}}
+{{</* notice type="tip" icon="fa-solid fa-rocket" */>}}
+用 icon 换成任意 Font Awesome 图标。
+{{</* /notice */>}}
+```
+
+GFM Alerts 直接在引用块首行写标记；标记后同一行写标题，下一行开始是正文：
+
+```markdown
+> [!NOTE]
+> 备注内容。
+
+> [!TIP] 自定义标题
+> 提示内容。
+```
+
+### 参数
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `type` | 否 | `note` / `tip` / `important` / `warning` / `caution`，默认 `note`；也可以写成第一个位置参数 |
+| `title` | 否 | 标题文字，默认取类型的中文名；支持行内 Markdown（GFM 写法同理）；显式写 `title=""` 可隐藏标题行 |
+| `icon` | 否 | 自定义图标，填完整的 Font Awesome 类名（如 `fa-solid fa-rocket`、`fa-brands fa-node-js`）；不写则用类型默认图标 |
+
+类型未知时构建会告警并回退为 `note`；提示块不依赖 JavaScript，打印时整体不跨页拆分。
+
 ## 友链卡片
 
 `friend-links` 把短代码之间的 YAML 数组渲染成三列站点卡片：
@@ -159,4 +224,4 @@ tabs.forEach((root) => {
 
 ## 补充说明
 
-两个短代码都很轻：不加载额外脚本，播放器与卡片样式分别由 `_embed.scss` 和 `_links.scss` 提供。正文里也可以直接使用 Hugo 自带短代码（如 `ref`、`relref`）；完整写法见仓库根目录的 `WRITING.md`。
+这些短代码都很轻：不加载额外脚本，播放器、标签页、提示块与卡片的样式分别由 `_embed.scss`、`_tabs.scss`、`_notice.scss` 和 `_links.scss` 提供。正文里也可以直接使用 Hugo 自带短代码（如 `ref`、`relref`）；完整写法见仓库根目录的 `WRITING.md`。

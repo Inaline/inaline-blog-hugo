@@ -93,6 +93,22 @@
   --color-quote-bg-1: rgba(250, 93, 25, .10);
   --color-quote-bg-2: rgba(250, 93, 25, .12);
   --color-quote-bg-3: rgba(250, 93, 25, .14);
+
+  // 提示块（§9.9）：五种 GFM Alert 类型，各一组强调色 + 淡底。
+  // 强调色用于左侧竖线、图标与标题，正文仍是 --color-text。
+  // 亮暗主题共用这一组明亮取值（与暗色模式同一套），避免亮色模式下过深；
+  // 因此不随主题翻色，不进 dark-tokens
+  --notice-note-accent: #60A5FA;
+  --notice-note-bg: rgba(96, 165, 250, .10);
+  --notice-tip-accent: #34D399;
+  --notice-tip-bg: rgba(52, 211, 153, .10);
+  --notice-important-accent: #A78BFA;
+  --notice-important-bg: rgba(167, 139, 250, .10);
+  --notice-warning-accent: #FBBF24;
+  --notice-warning-bg: rgba(251, 191, 36, .10);
+  --notice-caution-accent: #F87171;
+  --notice-caution-bg: rgba(248, 113, 113, .10);
+
   --color-on-primary: #FFFFFF; // 主题色实心填充上的前景色（两种主题下都是白）
   --color-over-hero: #FFFFFF;   // Hero 封面图之上的前景色：封面图为深色调，须用白字
   --color-over-hero-soft: rgba(255, 255, 255, .85); // 同上，略灰一档（首页顶部态 Header 静止时、页脚正文）

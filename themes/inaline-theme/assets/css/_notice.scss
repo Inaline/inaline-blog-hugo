@@ -1,0 +1,71 @@
+// ---------------------------------------------------------------------------
+// 提示块（DESIGN.md §9.9）
+//
+// 由 shortcodes/notice.html 与 render-blockquote.html（GFM Alerts）共用
+// partials/notice.html 输出，两种写法外观完全一致。
+// 骨架与引用块保持一致：左侧 3px 强调色竖线 + 类型淡底 + 右侧圆角；
+// 标题行（图标 + 文字）用强调色，正文保持正文色，强调色只负责点缀。
+// ---------------------------------------------------------------------------
+
+.markdown .md-notice {
+  // 默认类型 note；下面按类型覆写这一组变量
+  --notice-accent: var(--notice-note-accent);
+  --notice-bg: var(--notice-note-bg);
+
+  margin: 1.5em 0;
+  padding: var(--space-4);
+  // 竖线所在的左侧两角保持直角，只圆右侧，和引用块同一处理
+  border-left: 3px solid var(--notice-accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--notice-bg);
+
+  // 首尾块的外边距交给内边距，避免提示块上下多出一截
+  > :first-child { margin-top: 0; }
+
+  > :last-child { margin-bottom: 0; }
+}
+
+// 五种类型只换一整组变量，结构规则复用
+@each $type in note, tip, important, warning, caution {
+  .markdown .md-notice--#{$type} {
+    --notice-accent: var(--notice-#{$type}-accent);
+    --notice-bg: var(--notice-#{$type}-bg);
+  }
+}
+
+// --- 标题行 ----------------------------------------------------------------
+
+.markdown .md-notice-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--notice-accent);
+  font-weight: 600;
+  line-height: 1.4;
+
+  i {
+    // 标题换行时图标保持原尺寸，不被 flex 压扁
+    flex: none;
+    font-size: .9375rem;
+  }
+}
+
+// --- 正文 ------------------------------------------------------------------
+
+.markdown .md-notice-body {
+  // 正文回到正文色：强调色只负责竖线、图标与标题
+  color: var(--color-text);
+
+  > :first-child { margin-top: 0; }
+
+  > :last-child { margin-bottom: 0; }
+}
+
+// --- 打印 ------------------------------------------------------------------
+
+@media print {
+  .markdown .md-notice {
+    break-inside: avoid;
+  }
+}

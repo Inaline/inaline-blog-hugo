@@ -53,6 +53,7 @@ Waline 需要 Node `^26`。`waline/.env` 与 `waline/data/` 已被 gitignore，`
 - `bilibili` 短代码用 B 站官方 `player.html` iframe 嵌入视频（`bvid` / `aid` 二选一），输出 `.bilibili-embed` 16:9 容器；样式在 `_embed.scss`（DESIGN.md §9.7）。
 - `friend-links` 短代码解析 `{{< friend-links >}}` 标签之间的 YAML 数组；必须用 `{{< >}}` 形式，避免 Markdown 二次处理内容。
 - `tabs` / `tab` 短代码生成标签页：子短代码把面板数据登记到父短代码的 Store，父模板生成导航条，面板内容用 `markdownify` 渲染；交互在 `assets/js/tabs.js`（DESIGN.md §9.8）。
+- `notice` 短代码输出提示块（`note` / `tip` / `important` / `warning` / `caution`，支持 `type` / `title` / `icon`）；`layouts/_markup/render-blockquote.html` 同时把 Hugo 内置解析出的 GFM Alerts（`> [!NOTE]`）交给同一个 `partials/notice.html`，两种写法共用 `_notice.scss`（DESIGN.md §9.9）。
 - 分类/标签词条 URL 使用 `:slug`（`hugo.yaml` 的 `permalinks.term`）。每个 `content/tags/<词条>/_index.md` 和 `content/categories/<词条>/_index.md` 都必须设置 ASCII `slug`，并为中文路径加 `aliases`；否则 URL 会回退成中文路径。
 - `archetypes/default.md` 用于文章；`archetypes/moments.md` 是动态分区的 archetype。
 - 搜索只覆盖文章 + 动态：`outputs.home` 增加 JSON 输出，`layouts/index.json` 生成 `/index.json`；`assets/js/search-core.js`（本地 vendor 的 Fuse.js）同时驱动全屏浮层和 `/search/` 页。
@@ -85,7 +86,7 @@ Waline 需要 Node `^26`。`waline/.env` 与 `waline/data/` 已被 gitignore，`
 
 ### Markdown 渲染
 
-- Goldmark 开启 `unsafe: true`；自定义 render hook 处理代码块（macOS 窗口外壳）、引用块、表格和 passthrough 数学公式。
+- Goldmark 开启 `unsafe: true`；自定义 render hook 处理代码块（macOS 窗口外壳）、引用块（普通引用 + GFM Alerts 提示块）、表格和 passthrough 数学公式。
 - 数学公式只支持 `$...$` / `$$...$$`，由 `render-passthrough.html` 在构建时通过 `transform.ToMath` 渲染为 MathML——不使用前端 KaTeX/MathJax。不要使用 `\[...\]` 定界符（会与正文里的转义方括号冲突）。
 - Chroma 使用 class 高亮（`noClasses: false`、`lineNos: true`），亮/暗配色来自 `_chroma-*.scss`。
 - 字体自托管在 `themes/inaline-theme/assets/fonts`；Font Awesome 6 Free 从 BootCDN 加载。
